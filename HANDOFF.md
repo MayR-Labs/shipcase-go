@@ -2,7 +2,7 @@
 
 Where the work stands, for whoever goes on with it. Updated with every phase.
 
-**Now:** the code for `v0.1.0` is finished, and its CHANGELOG section is written. The release follows once "Try on every system" passes, see below. Shipcase packs Next.js, Nuxt and browser-only (Vite) apps for five systems. `shipcase build` asks what to make and can keep the answers in `shipcase.json`. The packed program can make itself an app on macOS, Windows and Linux, and open it.
+**Now:** the code for `v0.1.0` is finished, and its CHANGELOG section is written. "Try on every system" passes, so the release is next, see below. Shipcase packs Next.js, Nuxt and browser-only (Vite) apps for five systems. `shipcase build` asks what to make and can keep the answers in `shipcase.json`. The packed program can make itself an app on macOS, Windows and Linux, and open it.
 
 | Phase | Status |
 |---|---|
@@ -12,7 +12,7 @@ Where the work stands, for whoever goes on with it. Updated with every phase.
 | 4. React and Nuxt | done |
 | 5. Signing and installers | done |
 | 6. README, CI and releases | done |
-| 7. Try on every system | in progress |
+| 7. Try on every system | done |
 | 8. Release `v0.1.0`, then archive mlpack | next |
 
 How to build and test it, and what is where, is in the [README](README.md#work-on-it).
@@ -25,6 +25,7 @@ How to build and test it, and what is where, is in the [README](README.md#work-o
 - Browser-only apps get their file types from `internal/launch/static.go`, not from the system. Some Windows computers call scripts plain text, and then the page stays empty.
 - On Windows, a program that is still running keeps its file and folder in use. A launcher that has nothing more to do must end, never wait for Enter where nobody sees it.
 - Electron for Intel takes close to two minutes to open the first time on GitHub's Apple Silicon Macs, because it is translated first. On an Intel Mac it takes seconds.
+- GitHub sometimes has no Mac for `darwin-arm64` and gives up after 15 minutes. That is not a mistake in the code: run the failed jobs again. The same goes for the run before a release.
 - `scripts/try.sh PROGRAM app BROWSER` tries what a person does: run the program, get the app, take it away.
 
 ## Not tried yet
