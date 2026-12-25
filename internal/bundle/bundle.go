@@ -21,7 +21,7 @@ import (
 
 // Folders inside the payload
 const (
-	AppDir     = "app"      // what Next.js built
+	AppDir     = "app"      // the built app
 	NodeDir    = "node"     // the Node program, if it was included
 	SupportDir = "shipcase" // our own scripts
 	WindowDir  = "window"   // the program that shows the app in a window, if it has one
@@ -37,7 +37,9 @@ type Manifest struct {
 	Framework string            `json:"framework"`
 	Shipcase  string            `json:"shipcase"`
 	Hash      string            `json:"hash"`              // SHA-256 of the payload
-	Server    string            `json:"server"`            // the script to run, inside AppDir
+	Server    string            `json:"server,omitempty"`  // the script to run, inside AppDir
+	Dir       string            `json:"dir"`               // where it runs, inside AppDir
+	Static    *Static           `json:"static,omitempty"`  // set if there is no script, only files for the browser
 	Node      string            `json:"node,omitempty"`    // version of the Node inside, if any
 	NodeMin   string            `json:"nodeMin,omitempty"` // oldest Node that works, if none is inside
 	Bytecode  bool              `json:"bytecode,omitempty"`
@@ -48,6 +50,11 @@ type Manifest struct {
 	Env       map[string]string `json:"env,omitempty"`
 	Persist   []string          `json:"persist,omitempty"` // folders in the app that outlive an update
 	Install   *Install          `json:"install,omitempty"` // set if the program makes itself an app
+}
+
+// Static says how to serve an app that has no server of its own
+type Static struct {
+	Fallback string `json:"fallback,omitempty"` // the page for addresses without a file, which the browser then handles
 }
 
 // Install is what a program needs to make itself an app on somebody's computer

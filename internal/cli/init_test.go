@@ -34,7 +34,7 @@ func TestWriteConfig(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("package.json", `{"name":"@mayr/shop","version":"1.2.3"}`)
+	write("package.json", `{"name":"@mayr/shop","version":"1.2.3","dependencies":{"next":"16"}}`)
 	write("node_modules/next/package.json", `{"version":"16.0.0"}`)
 	var log bytes.Buffer
 	make := func(replace bool) error {

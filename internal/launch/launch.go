@@ -152,7 +152,9 @@ Settings are read from
 
 func info(b *bundle.Bundle, o options) error {
 	node := b.Node + " (included)"
-	if b.Node == "" {
+	if b.Static != nil {
+		node = "not needed"
+	} else if b.Node == "" {
 		node = "from this computer, " + b.NodeMin + " or newer"
 	}
 	fmt.Printf("name      %s\nversion   %s\nbuild     %s\ntarget    %s\nnode      %s\nshipcase    %s\nsettings  %s\ndata      %s\n",
@@ -237,6 +239,7 @@ func settings(b *bundle.Bundle, o options) (map[string]string, error) {
 	}
 	// Linux shells set HOSTNAME to the computer's name, so it is not asked
 	env["HOSTNAME"] = pick(o.host, os.Getenv("HOST"), env["HOST"], b.Host)
+	env["HOST"] = env["HOSTNAME"] // Next.js reads the one, and Nuxt the other
 	port := pick(os.Getenv("PORT"), env["PORT"], strconv.Itoa(b.Port))
 	if o.port != 0 {
 		port = strconv.Itoa(o.port)

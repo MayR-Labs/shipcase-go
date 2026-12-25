@@ -60,39 +60,16 @@ func start(ctx context.Context, b *bundle.Bundle, o options, stdout, stderr io.W
 		stdout, stderr = log, log
 	}
 	app := filepath.Join(dir, bundle.AppDir)
-	server := filepath.Join(app, filepath.FromSlash(b.Server))
 	if err := os.MkdirAll(env["SHIPCASE_DATA"], 0o700); err != nil {
 		return err
 	}
-	if err := persist(filepath.Dir(server), env["SHIPCASE_DATA"], b.Persist); err != nil {
+	if err := persist(filepath.Join(app, filepath.FromSlash(b.Dir)), env["SHIPCASE_DATA"], b.Persist); err != nil {
 		return err
 	}
-	node, err := findNode(b, dir)
+	run, err := launchServer(b, dir, env, stdout, stderr, hide)
 	if err != nil {
 		return err
 	}
-
-	cmd := exec.Command(node, "--require", filepath.Join(dir, filepath.FromSlash(bundle.Bootstrap)), server)
-	cmd.Dir = filepath.Dir(server)
-	cmd.Stdout, cmd.Stderr = stdout, stderr
-	cmd.Env = os.Environ()
-	for k, v := range env {
-		cmd.Env = append(cmd.Env, k+"="+v)
-	}
-	// The app stops when this closes, which also happens if we are killed.
-	// It works the same on every system, unlike signals.
-	stop, err := cmd.StdinPipe()
-	if err != nil {
-		return err
-	}
-	if hide {
-		noConsole(cmd)
-	}
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("the app could not be started: %w", err)
-	}
-	ended := make(chan error, 1)
-	go func() { ended <- cmd.Wait() }()
 
 	ready := make(chan struct{})
 	waiting, cancel := context.WithCancel(ctx)
@@ -144,7 +121,7 @@ func start(ctx context.Context, b *bundle.Bundle, o options, stdout, stderr io.W
 				continue
 			}
 			browse(err)
-		case err := <-ended:
+		case err := <-run.ended:
 			win.close()
 			if err == nil {
 				return errors.New("the app stopped by itself")
@@ -152,16 +129,55 @@ func start(ctx context.Context, b *bundle.Bundle, o options, stdout, stderr io.W
 			return fmt.Errorf("the app stopped: %w", err)
 		case <-ctx.Done():
 			win.close()
-			stop.Close()
+			run.stop()
 			select {
-			case <-ended:
+			case <-run.ended:
 			case <-time.After(stopTime):
-				cmd.Process.Kill()
-				<-ended
+				run.kill()
+				<-run.ended
 			}
 			return nil
 		}
 	}
+}
+
+// running is what answers the browser: Node with the app's server, or our own
+type running struct {
+	ended      chan error
+	stop, kill func()
+}
+
+func launchServer(b *bundle.Bundle, dir string, env map[string]string, stdout, stderr io.Writer, hide bool) (*running, error) {
+	app := filepath.Join(dir, bundle.AppDir)
+	if b.Static != nil {
+		return serveStatic(filepath.Join(app, filepath.FromSlash(b.Dir)), b.Static.Fallback, net.JoinHostPort(env["HOSTNAME"], env["PORT"]))
+	}
+	node, err := findNode(b, dir)
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.Command(node, "--require", filepath.Join(dir, filepath.FromSlash(bundle.Bootstrap)), filepath.Join(app, filepath.FromSlash(b.Server)))
+	cmd.Dir = filepath.Join(app, filepath.FromSlash(b.Dir))
+	cmd.Stdout, cmd.Stderr = stdout, stderr
+	cmd.Env = os.Environ()
+	for k, v := range env {
+		cmd.Env = append(cmd.Env, k+"="+v)
+	}
+	// The app stops when this closes, which also happens if we are killed.
+	// It works the same on every system, unlike signals.
+	stop, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
+	if hide {
+		noConsole(cmd)
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("the app could not be started: %w", err)
+	}
+	r := &running{ended: make(chan error, 1), stop: func() { stop.Close() }, kill: func() { cmd.Process.Kill() }}
+	go func() { r.ended <- cmd.Wait() }()
+	return r, nil
 }
 
 // waitFor tells whether something answers at addr before ctx ends

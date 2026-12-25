@@ -23,8 +23,8 @@ import (
 	"github.com/MayR-Labs/shipcase-go/internal/files"
 	"github.com/MayR-Labs/shipcase-go/internal/macapp"
 	"github.com/MayR-Labs/shipcase-go/internal/native"
-	"github.com/MayR-Labs/shipcase-go/internal/nextjs"
 	"github.com/MayR-Labs/shipcase-go/internal/noderuntime"
+	"github.com/MayR-Labs/shipcase-go/internal/project"
 	"github.com/MayR-Labs/shipcase-go/internal/semver"
 	"github.com/MayR-Labs/shipcase-go/internal/stubs"
 	"github.com/MayR-Labs/shipcase-go/internal/support"
@@ -41,13 +41,15 @@ type packer struct {
 	base      *config.Config // what is in that file, without the flags
 	out, log  io.Writer
 
-	ask     func(*questions) error // nil if nobody can answer
-	pick    func(title string, choices ...string) (int, error)
-	again   string // the command that gives the same answers
-	cache   string // folder for downloads
-	node    string // version of Node to include
-	nodeMin string
-	mac     *macapp.App // nil if Macs get a plain program
+	ask                func(*questions) error // nil if nobody can answer
+	pick               func(title string, choices ...string) (int, error)
+	noNode, noBytecode bool   // the framework has no use for them
+	again              string // the command that gives the same answers
+	cache              string // folder for downloads
+	node               string // version of Node to include
+	nodeMin            string
+	framework          string
+	mac                *macapp.App // nil if Macs get a plain program
 }
 
 func (p *packer) say(format string, a ...any) { fmt.Fprintf(p.log, format+"\n", a...) }
@@ -59,14 +61,11 @@ type nodeResult struct {
 
 func (p *packer) run(ctx context.Context) error {
 	began := time.Now()
-	if p.Framework != "" && p.Framework != "nextjs" && p.Framework != "next" {
-		return fmt.Errorf("%q can't be packed yet. Only nextjs can", p.Framework)
-	}
-	project, err := nextjs.Detect(p.dir)
+	app, err := project.Detect(p.dir, p.Framework)
 	if err != nil {
 		return err
 	}
-	targets, err := p.decide(project)
+	targets, err := p.decide(app)
 	if err != nil {
 		return err
 	}
@@ -82,12 +81,12 @@ func (p *packer) run(ctx context.Context) error {
 		}
 	}
 	if p.Name == "" {
-		p.Name = project.Name
-	} else if p.Name != nextjs.SafeName(p.Name) {
+		p.Name = app.Name
+	} else if p.Name != project.SafeName(p.Name) {
 		return fmt.Errorf("the name %q can only have small letters, numbers, dots and dashes", p.Name)
 	}
 	if p.Version == "" {
-		p.Version = project.Version
+		p.Version = app.Version
 	}
 	if strings.ContainsAny(p.Version, "/\\: ") {
 		return fmt.Errorf("the version %q can't be part of a file name", p.Version)
@@ -103,7 +102,7 @@ func (p *packer) run(ctx context.Context) error {
 		}
 		outs = p.Out
 	}
-	p.nodeMin = project.NodeMin
+	p.nodeMin, p.framework = app.NodeMin, app.Framework.ID
 	if p.Icon != "" { // find out now, not after a long build
 		if err := electron.CheckIcon(p.icon()); err != nil {
 			return err
@@ -151,16 +150,19 @@ func (p *packer) run(ctx context.Context) error {
 		}
 	}
 	if !p.skipBuild {
-		p.say("Building %s with Next.js %s", p.Name, project.Next)
-		if err := project.Build(ctx, p.BuildCommand, p.log); err != nil {
+		p.say("Building %s", p.Name)
+		if err := app.Build(ctx, p.BuildCommand, p.log); err != nil {
 			return err
 		}
 	}
-	built, err := project.Collect(nextjs.Options{Include: p.Include, Exclude: p.Exclude, Persist: p.Persist, Out: outs})
+	built, err := app.Collect(project.Options{Dist: p.Dist, Include: p.Include, Exclude: p.Exclude, Persist: p.Persist, Out: outs})
 	if err != nil {
 		return err
 	}
 	p.report(built)
+	if built.Static != nil {
+		runtimes, p.node, p.nodeMin = nil, "", "" // the program serves the files itself
+	}
 	if err := os.MkdirAll(p.Out, 0o755); err != nil {
 		return err
 	}
@@ -237,7 +239,7 @@ func (p *packer) settings() (map[string]string, error) {
 		}
 		var secrets []string
 		for k, v := range vars {
-			if _, ok := p.Env[k]; !ok && nextjs.LooksSecret(k, v) {
+			if _, ok := p.Env[k]; !ok && project.LooksSecret(k, v) {
 				secrets = append(secrets, k)
 			}
 		}
@@ -327,7 +329,7 @@ func (p *packer) addWindow(set files.Set, t target.Target, electronFor func() (f
 }
 
 // report tells what a person should look at before shipping
-func (p *packer) report(o *nextjs.Output) {
+func (p *packer) report(o *project.Output) {
 	if len(o.Extra) > 0 {
 		p.say("\nThese files of the project are packed too, because the app may read them:")
 		for i, name := range o.Extra {
@@ -348,7 +350,7 @@ func (p *packer) report(o *nextjs.Output) {
 }
 
 // pack writes the program for one target
-func (p *packer) pack(ctx context.Context, t target.Target, launcher []byte, built *nextjs.Output, node *noderuntime.Runtime, electronFor func() (files.Set, error)) (string, error) {
+func (p *packer) pack(ctx context.Context, t target.Target, launcher []byte, built *project.Output, node *noderuntime.Runtime, electronFor func() (files.Set, error)) (string, error) {
 	set := maps.Clone(built.Files)
 	added, err := (&native.Adapter{Cache: p.cache, Ignore: p.IgnoreNative}).Adapt(ctx, set, t)
 	if err != nil {
@@ -369,7 +371,9 @@ func (p *packer) pack(ctx context.Context, t target.Target, launcher []byte, bui
 		}
 		p.say("Compiled %d server files for %s", n, t)
 	}
-	set[bundle.Bootstrap] = files.File{Data: support.Bootstrap}
+	if built.Static == nil {
+		set[bundle.Bootstrap] = files.File{Data: support.Bootstrap}
+	}
 	if node != nil {
 		set[path.Join(bundle.NodeDir, "node"+t.Ext())] = files.File{Path: node.Node, Exec: true}
 		set[path.Join(bundle.NodeDir, "LICENSE")] = files.File{Path: node.License}
@@ -405,8 +409,8 @@ func (p *packer) pack(ctx context.Context, t target.Target, launcher []byte, bui
 		return "", err
 	}
 	m := &bundle.Manifest{
-		Name: p.Name, Title: p.Title, Version: p.Version, Target: t.String(), Framework: "nextjs", Shipcase: version(),
-		Server: built.Server, Bytecode: p.Bytecode, Node: p.node, NodeMin: p.nodeMin, Host: p.Host, Port: p.Port, Open: p.Open, Window: window,
+		Name: p.Name, Title: p.Title, Version: p.Version, Target: t.String(), Framework: p.framework, Shipcase: version(),
+		Server: built.Server, Dir: strings.TrimPrefix(strings.TrimPrefix(built.Root, bundle.AppDir), "/"), Static: built.Static, Bytecode: p.Bytecode, Node: p.node, NodeMin: p.nodeMin, Host: p.Host, Port: p.Port, Open: p.Open, Window: window,
 		Env: p.Env, Persist: p.Persist,
 	}
 	file := filepath.Join(p.Out, fileName(p.Name, p.Version, t))

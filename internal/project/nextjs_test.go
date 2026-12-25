@@ -1,4 +1,4 @@
-package nextjs
+package project
 
 import (
 	"os"
@@ -12,7 +12,7 @@ func project(t *testing.T, more map[string]string) *Project {
 	t.Helper()
 	dir := t.TempDir()
 	all := map[string]string{
-		"package.json":                                          `{"name":"@acme/My Shop","version":"2.0.0","scripts":{"build":"next build"}}`,
+		"package.json":                                          `{"name":"@acme/My Shop","version":"2.0.0","scripts":{"build":"next build"},"dependencies":{"next":"16"}}`,
 		"node_modules/next/package.json":                        `{"version":"16.0.0","engines":{"node":">=20.9.0"}}`,
 		".env":                                                  "API_SECRET=very-secret-value\nPLAIN=not-a-secret-name\nDATABASE_URL=file:./dev.db\nREDIS_URL=redis://u:pw@host\n",
 		"public/logo.svg":                                       "svg",
@@ -52,7 +52,7 @@ func project(t *testing.T, more map[string]string) *Project {
 			t.Fatal(err)
 		}
 	}
-	p, err := Detect(dir)
+	p, err := Detect(dir, "")
 	if err != nil {
 		t.Fatal(err)
 	}

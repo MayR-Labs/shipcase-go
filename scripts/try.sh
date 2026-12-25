@@ -66,6 +66,19 @@ ready() {
 visits() { curl -s "$url/" | sed -n 's/.*Visits: <!-- -->\([0-9]*\)<.*/\1/p'; }
 check() {
 	ready
+	case $("$app" info | sed -n 's/^name *//p') in
+	react-sample)
+		has "page" "$(curl -s "$url/")" 'id="root"'
+		has "page made in the browser" "$(curl -s "$url/items/3")" 'id="root"'
+		has "missing file" "$(curl -s -o /dev/null -w '%{http_code}' "$url/logo.png")" 404
+		has "script" "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$url$(curl -s "$url/" | grep -o '/assets/[^"]*\.js')")" "200 text/javascript"
+		return ;;
+	nuxt-sample)
+		has "page" "$(curl -s "$url/")" "Hello from packed"
+		has "API" "$(curl -s "$url/api/hello")" '"setting":"packed","visits":'
+		has "public file" "$(curl -s "$url/file.txt")" "a file"
+		return ;;
+	esac
 	has "route handler" "$(curl -s "$url/api/hello?name=ada")" '["hello","ADA! 21"]'
 	has "packed setting" "$(curl -s "$url/api/hello")" '"setting":"packed"'
 	has "proxy" "$(curl -si "$url/")" "x-proxy: ran"

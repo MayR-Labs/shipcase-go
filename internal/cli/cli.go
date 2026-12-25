@@ -14,6 +14,7 @@ import (
 	"syscall"
 
 	"github.com/MayR-Labs/shipcase-go/internal/config"
+	"github.com/MayR-Labs/shipcase-go/internal/project"
 	"github.com/MayR-Labs/shipcase-go/internal/target"
 	"github.com/spf13/cobra"
 )
@@ -120,7 +121,7 @@ In a terminal it asks for what you leave out. If the project has a
 	}
 	fs := c.Flags()
 	fs.SortFlags = false
-	fs.StringVar(&f.Framework, "framework", "nextjs", "what the app is made with. Only nextjs for now")
+	fs.StringVar(&f.Framework, "framework", "", "what the app is made with: "+strings.Join(project.Names(), ", ")+" (default what is in package.json)")
 	fs.StringSliceVarP(&f.Targets, "target", "t", nil, "systems to pack for: "+strings.Join(target.Names(), ", ")+". linux and windows mean x64, and mac means both kinds (default this computer)")
 	fs.BoolVar(&all, "all-targets", false, "pack for all of them")
 	fs.BoolVar(&f.IncludeNode, "include-node", false, "put Node inside, so that the client doesn't need it")

@@ -72,7 +72,7 @@ func packWith(t *testing.T, version, window string) string {
 	}
 	out := filepath.Join(t.TempDir(), "shop-"+version+target.Host().Ext())
 	err = bundle.Write(out, self, &bundle.Manifest{
-		Name: "shop", Version: version, Server: "shop/server.js", NodeMin: "18", Host: "127.0.0.1", Port: 3000, Window: program,
+		Name: "shop", Version: version, Server: "shop/server.js", Dir: "shop", NodeMin: "18", Host: "127.0.0.1", Port: 3000, Window: program,
 		Env: map[string]string{"DB": "${SHIPCASE_DATA}/db", "A": "packed"}, Persist: []string{"uploads"},
 	}, bytes.NewReader(payload.Bytes()), nil)
 	if err != nil {

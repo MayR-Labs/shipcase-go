@@ -10,7 +10,7 @@ import (
 
 	"charm.land/huh/v2"
 	"github.com/MayR-Labs/shipcase-go/internal/config"
-	"github.com/MayR-Labs/shipcase-go/internal/nextjs"
+	"github.com/MayR-Labs/shipcase-go/internal/project"
 	"github.com/MayR-Labs/shipcase-go/internal/target"
 	"golang.org/x/term"
 )
@@ -37,15 +37,22 @@ func (q *questions) canBytecode() bool {
 // canMac tells whether there is a choice in what Macs get
 func (q *questions) canMac() bool { return q.window != config.NoWindow && q.has("darwin") }
 
-// about says what was found in the folder
-func (p *packer) about(project *nextjs.Project) {
-	p.say("Found %s, made with Next.js %s.", project.Name, project.Next)
+// about says what was found in the folder, and which questions that answers
+func (p *packer) about(app *project.Project) {
+	p.say("Found %s, made with %s.", app.Name, app.Uses)
+	p.noNode, p.noBytecode = !app.Framework.Server, !app.Framework.Bytecode
+	if p.noNode {
+		if p.IncludeNode {
+			p.say("It runs in the browser only, so Node.js is left out.")
+		}
+		p.IncludeNode = false
+	}
 }
 
 // decide settles what to pack: with the project's file, if there is one and the
 // person wants it, or by asking. It offers to keep new answers.
-func (p *packer) decide(project *nextjs.Project) ([]target.Target, error) {
-	p.about(project)
+func (p *packer) decide(app *project.Project) ([]target.Target, error) {
+	p.about(app)
 	again := false
 	if p.pick != nil && p.found {
 		p.say("\n%s\n", p.summary())
@@ -92,7 +99,7 @@ func (p *packer) decide(project *nextjs.Project) ([]target.Target, error) {
 	c := *p.Config
 	c.Version, c.Out = "", "" // flags for one time
 	if c.Name == "" {
-		c.Name = project.Name
+		c.Name = app.Name
 	}
 	if p.found { // other flags were for this time only
 		c = *p.base
@@ -139,6 +146,9 @@ func (p *packer) choose() ([]target.Target, error) {
 	if err != nil {
 		return nil, err
 	}
+	if p.Bytecode && p.noBytecode {
+		return nil, errors.New("only the server code of Next.js can be compiled to bytecode")
+	}
 	if p.Bytecode && !p.IncludeNode {
 		if p.Set["includeNode"] {
 			return nil, errors.New("bytecode only works with the exact Node it was made with, so it needs --include-node")
@@ -146,7 +156,7 @@ func (p *packer) choose() ([]target.Target, error) {
 		p.IncludeNode, p.Set["includeNode"] = true, true
 	}
 	q := &questions{
-		askTargets: !p.Set["targets"] || len(targets) == 0, askNode: !p.Set["includeNode"], askBytecode: !p.Set["bytecode"], askWindow: !p.Set["window"], askMac: !p.Set["mac.output"],
+		askTargets: !p.Set["targets"] || len(targets) == 0, askNode: !p.Set["includeNode"] && !p.noNode, askBytecode: !p.Set["bytecode"] && !p.noBytecode, askWindow: !p.Set["window"], askMac: !p.Set["mac.output"],
 		targets: targets, node: p.IncludeNode, bytecode: p.Bytecode, window: p.Window, mac: p.Mac.Output,
 	}
 	if len(targets) == 0 && slices.Contains(target.All, target.Host()) {

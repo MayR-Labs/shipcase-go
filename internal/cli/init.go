@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/MayR-Labs/shipcase-go/internal/config"
-	"github.com/MayR-Labs/shipcase-go/internal/nextjs"
+	"github.com/MayR-Labs/shipcase-go/internal/project"
 	"github.com/MayR-Labs/shipcase-go/internal/target"
 	"github.com/spf13/cobra"
 )
@@ -42,16 +42,16 @@ func (p *packer) writeConfig(replace bool) error {
 	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	project, err := nextjs.Detect(p.dir)
+	app, err := project.Detect(p.dir, p.Framework)
 	if err != nil {
 		return err
 	}
-	p.about(project)
+	p.about(app)
 	targets, err := p.choose()
 	if err != nil {
 		return err
 	}
-	p.Name = project.Name
+	p.Name = app.Name
 	if err := p.save(p.Config, targets, replace); err != nil {
 		return err
 	}

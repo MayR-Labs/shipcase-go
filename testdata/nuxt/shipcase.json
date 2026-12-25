@@ -1,0 +1,1 @@
+{ "includeNode": true, "persist": ["data"], "env": { "SAMPLE_SETTING": "packed" } }

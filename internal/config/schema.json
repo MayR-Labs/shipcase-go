@@ -12,7 +12,7 @@
   },
   "properties": {
     "$schema": { "type": "string", "description": "Where this schema is, so that editors can help." },
-    "framework": { "type": "string", "enum": ["nextjs", "next"], "description": "What the app is made with." },
+    "framework": { "type": "string", "enum": ["nextjs", "nuxt", "vite", "next", "react"], "description": "What the app is made with. Normally found by itself. vite is for apps that run in the browser only, made with React, Vue or others, and react means the same." },
     "name": { "type": "string", "pattern": "^([a-z0-9]([a-z0-9._-]*[a-z0-9])?)?$", "description": "Name of the program. Normally the one in package.json." },
     "title": { "type": "string", "default": "", "pattern": "^([^/:\\\\<>\"|?*. ]([^/:\\\\<>\"|?*]*[^/:\\\\<>\"|?*. ])?)?$", "description": "The name that people see, such as Acme Shop. Normally the name of the program, and the title of the page in the title bar." },
     "icon": { "type": "string", "default": "", "pattern": "^$|\\.[pP][nN][gG]$", "description": "A square PNG file in the project, of 256 by 256 pixels or more. 1024 by 1024 is best." },
@@ -31,6 +31,7 @@
     "nodeVersion": { "type": "string", "description": "Which Node to include, such as 24 or 24.1.0. Normally the one on the computer that packs." },
     "bytecode": { "type": "boolean", "default": false, "description": "Compile the server code, so that its source is not shipped. Includes Node, and each system has to be packed on its own kind." },
     "buildCommand": { "type": "string", "description": "How to build the app. Normally the build script in package.json." },
+    "dist": { "type": "string", "description": "Folder that the build of a Vite app makes. Normally dist." },
     "out": { "type": "string", "description": "Folder for the packed programs. Normally a new one in shipcase/builds." },
     "host": { "type": "string", "default": "127.0.0.1", "description": "Where the app listens. 0.0.0.0 lets other computers open it." },
     "port": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 3000 },
@@ -79,7 +80,7 @@
     "envFile": { "type": "string", "description": "A .env file with default settings. They are packed as plain text, so no secrets." },
     "env": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Default settings. They are packed as plain text, so no secrets. ${SHIPCASE_DATA} is the folder that stays." },
     "persist": { "$ref": "#/definitions/paths", "description": "Folders the app writes to. They are kept through updates, and start empty." },
-    "include": { "$ref": "#/definitions/paths", "description": "Files the app reads that Next.js did not notice, such as database migrations." },
+    "include": { "$ref": "#/definitions/paths", "description": "Files the app reads that the framework did not notice, such as database migrations." },
     "exclude": { "$ref": "#/definitions/paths", "description": "Files to leave out." },
     "ignoreNative": { "type": "array", "items": { "type": "string" }, "description": "Packages with compiled code that the app doesn't need on the target." }
   }

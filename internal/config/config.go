@@ -49,6 +49,7 @@ type Config struct {
 	NodeVersion  string            `json:"nodeVersion,omitempty"`
 	Bytecode     bool              `json:"bytecode"`
 	BuildCommand string            `json:"buildCommand,omitempty"`
+	Dist         string            `json:"dist,omitempty"`
 	Out          string            `json:"out,omitempty"`
 	Host         string            `json:"host"`
 	Port         int               `json:"port"`
@@ -155,12 +156,19 @@ func Read(dir string) (*Config, error) {
 	return c, nil
 }
 
+func checkDist(dir string) error {
+	if dir != "" && !filepath.IsLocal(filepath.FromSlash(dir)) {
+		return fmt.Errorf("dist should be a folder inside the project, and not %q", dir)
+	}
+	return nil
+}
+
 // Check looks at the choices that a flag can change too
 func (c *Config) Check() error {
 	if !slices.Contains(Windows, c.Window) {
 		return fmt.Errorf("window can't be %q. Use one of: %s", c.Window, strings.Join(Windows, ", "))
 	}
-	if err := errors.Join(checkTitle(c.Title), checkIcon(c.Icon)); err != nil {
+	if err := errors.Join(checkTitle(c.Title), checkIcon(c.Icon), checkDist(c.Dist)); err != nil {
 		return err
 	}
 	if err := c.Electron.check(); err != nil {

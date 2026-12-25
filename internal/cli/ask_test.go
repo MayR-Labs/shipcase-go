@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/MayR-Labs/shipcase-go/internal/config"
-	"github.com/MayR-Labs/shipcase-go/internal/nextjs"
+	"github.com/MayR-Labs/shipcase-go/internal/project"
 	"github.com/MayR-Labs/shipcase-go/internal/target"
 )
 
@@ -78,7 +78,7 @@ func TestCommand(t *testing.T) {
 
 // What the project's file and the person's answers lead to
 func TestDecide(t *testing.T) {
-	project := &nextjs.Project{Name: "shop", Next: "16.0.0"}
+	app := &project.Project{Name: "shop", Framework: project.Frameworks[0]}
 	for name, c := range map[string]struct {
 		file    string
 		picks   []int // the answers to Build with it, and Save
@@ -116,7 +116,7 @@ func TestDecide(t *testing.T) {
 					return n, nil
 				},
 			}
-			_, err = p.decide(project)
+			_, err = p.decide(app)
 			if (err != nil) != c.fails || asked != c.asked || len(picks) != 0 {
 				t.Errorf("asked %v, %d answers left, %v", asked, len(picks), err)
 			}
