@@ -21,8 +21,8 @@ const File = "shipcase.json"
 //go:embed schema.json
 var Schema []byte
 
-// SchemaFile is where a project keeps its copy. The repository is private, so
-// editors can't get it from there.
+// SchemaFile is where a project keeps its copy, which fits the shipcase that
+// made it and works without a connection
 const SchemaFile = "shipcase/schema.json"
 
 // What the client sees when the app starts
@@ -41,6 +41,8 @@ type Config struct {
 	Schema       string            `json:"$schema,omitempty"`
 	Framework    string            `json:"framework,omitempty"`
 	Name         string            `json:"name"`
+	Title        string            `json:"title"`
+	Icon         string            `json:"icon"`
 	Version      string            `json:"version,omitempty"`
 	Targets      []string          `json:"targets"`
 	IncludeNode  bool              `json:"includeNode"`
@@ -68,17 +70,17 @@ type Config struct {
 
 // New returns the usual options
 func New() *Config {
-	return &Config{Set: map[string]bool{}, Host: "127.0.0.1", Port: 3000, Window: NoWindow, Electron: newElectron(), Mac: MacOptions{App: true}}
+	return &Config{Set: map[string]bool{}, Host: "127.0.0.1", Port: 3000, Window: NoWindow, Electron: newElectron(), Mac: newMac()}
 }
 
 // Write puts the options in the project's file. Those that few projects need
 // are left out if they are empty, and the rest are there to be filled in.
 func Write(dir string, c *Config, replace bool) error {
 	full := *c
-	if full.Window != Electron {
+	if full.Window != Electron && full.Electron == newElectron() {
 		full.Electron = ElectronOptions{}
 	}
-	if full.Window == NoWindow {
+	if full.Window == NoWindow && full.Mac == newMac() {
 		full.Mac = MacOptions{}
 	}
 	if full.Env == nil {
@@ -127,6 +129,14 @@ func Read(dir string) (*Config, error) {
 	for k := range keys {
 		c.Set[k] = true
 	}
+	for _, section := range []string{"mac"} { // some of these can be asked about by themselves
+		var inside map[string]json.RawMessage
+		if keys[section] != nil && json.Unmarshal(keys[section], &inside) == nil {
+			for k := range inside {
+				c.Set[section+"."+k] = true
+			}
+		}
+	}
 	for _, list := range [][]string{c.Persist, c.Include, c.Exclude} {
 		for i, p := range list {
 			clean := filepath.ToSlash(filepath.Clean(filepath.FromSlash(p)))
@@ -149,6 +159,9 @@ func Read(dir string) (*Config, error) {
 func (c *Config) Check() error {
 	if !slices.Contains(Windows, c.Window) {
 		return fmt.Errorf("window can't be %q. Use one of: %s", c.Window, strings.Join(Windows, ", "))
+	}
+	if err := errors.Join(checkTitle(c.Title), checkIcon(c.Icon)); err != nil {
+		return err
 	}
 	if err := c.Electron.check(); err != nil {
 		return err

@@ -26,7 +26,7 @@ jobs:
       - run: go generate ./internal/stubs && go build -o shipcase ./cmd/shipcase
       - run: pnpm install --frozen-lockfile
         working-directory: testdata/sample
-      - run: ./shipcase testdata/sample --all-targets --window webview --out ../../bin
+      - run: ./shipcase build testdata/sample --all-targets --window webview --out ../../bin
       - uses: actions/upload-artifact@v7
         with:
           name: packed
@@ -83,9 +83,9 @@ jobs:
         working-directory: testdata/sample
       - name: Pack here with bytecode, and run that
         run: |
-          ./shipcase${{ matrix.ext }} testdata/sample --bytecode --target ${{ matrix.target }} --out ../../bin
+          ./shipcase${{ matrix.ext }} build testdata/sample --bytecode --target ${{ matrix.target }} --out ../../bin
           scripts/try.sh bin/shipcase-sample-1_2_3-${{ matrix.target }}${{ matrix.ext }}
       - name: Pack with Electron, and open that window
         run: |
-          ./shipcase${{ matrix.ext }} testdata/sample --skip-build --window electron --name electron-sample --target ${{ matrix.target }} --out ../../bin
+          ./shipcase${{ matrix.ext }} build testdata/sample --skip-build --window electron --name electron-sample --target ${{ matrix.target }} --out ../../bin
           ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} scripts/try.sh bin/electron-sample-1_2_3-${{ matrix.target }}* window Electron/

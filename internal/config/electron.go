@@ -10,8 +10,6 @@ import (
 // ElectronOptions change the window when Window is Electron
 type ElectronOptions struct {
 	Version         string `json:"version,omitempty"`
-	Title           string `json:"title"`
-	Icon            string `json:"icon"`
 	Width           int    `json:"width"`
 	Height          int    `json:"height"`
 	MinWidth        int    `json:"minWidth"`
@@ -48,12 +46,12 @@ func (e *ElectronOptions) check() error {
 	if e.BackgroundColor != "" && !color.MatchString(e.BackgroundColor) {
 		return fmt.Errorf("electron.backgroundColor should look like #1a2b3c, and not %q", e.BackgroundColor)
 	}
-	return checkIcon("electron.icon", e.Icon)
+	return nil
 }
 
-func checkIcon(setting, icon string) error {
+func checkIcon(icon string) error {
 	if icon != "" && (!filepath.IsLocal(filepath.FromSlash(icon)) || !strings.EqualFold(filepath.Ext(icon), ".png")) {
-		return fmt.Errorf("%s should be a PNG file inside the project, and not %q", setting, icon)
+		return fmt.Errorf("icon should be a PNG file inside the project, and not %q", icon)
 	}
 	return nil
 }

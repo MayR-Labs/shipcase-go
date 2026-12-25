@@ -47,6 +47,9 @@ func TestSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	same(t, "", schema, reflect.ValueOf(*New()))
+	if got := schema.Properties["mac"].Properties["output"].Enum; !slices.Equal(got, MacOutputs) {
+		t.Errorf("the schema has %v for mac.output", got)
+	}
 	if !slices.Equal(schema.Properties["window"].Enum, Windows) {
 		t.Errorf("the schema has %v for window", schema.Properties["window"].Enum)
 	}
@@ -91,12 +94,12 @@ func TestElectron(t *testing.T) {
 		os.WriteFile(filepath.Join(dir, File), []byte(text), 0o600)
 		return Read(dir)
 	}
-	c, err := read(`{"window":"electron","electron":{"title":"Shop","width":900,"menu":false}}`)
+	c, err := read(`{"window":"electron","electron":{"width":900,"menu":false}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := newElectron()
-	want.Title, want.Width, want.Menu = "Shop", 900, false
+	want.Width, want.Menu = 900, false
 	if c.Electron != want {
 		t.Errorf("what is left out should stay as usual: %+v", c.Electron)
 	}
@@ -104,8 +107,6 @@ func TestElectron(t *testing.T) {
 		`{"width":10}`:                 "electron.width",
 		`{"width":500,"minWidth":600}`: "smaller",
 		`{"backgroundColor":"red"}`:    "#1a2b3c",
-		`{"icon":"../icon.png"}`:       "inside the project",
-		`{"icon":"icon.ico"}`:          "PNG",
 		`{"nodeIntegration":true}`:     "nodeIntegration",
 	} {
 		if _, err := read(`{"electron":` + text + `}`); err == nil || !strings.Contains(err.Error(), wrong) {
@@ -113,16 +114,19 @@ func TestElectron(t *testing.T) {
 		}
 	}
 	for text, wrong := range map[string]string{
-		`{"title":"a/b"}`:          "mac.title",
-		`{"title":".hidden"}`:      "mac.title",
-		`{"id":"shop"}`:            "com.example.shop",
-		`{"icon":"/tmp/icon.png"}`: "mac.icon",
+		`{"title":"a/b"}`:          "title",
+		`{"title":".hidden"}`:      "title",
+		`{"title":"what?"}`:        "title",
+		`{"mac":{"id":"shop"}}`:    "com.example.shop",
+		`{"mac":{"output":"dmg"}}`: "mac.output",
+		`{"icon":"/tmp/icon.png"}`: "inside the project",
+		`{"icon":"icon.ico"}`:      "PNG",
 	} {
-		if _, err := read(`{"mac":` + text + `}`); err == nil || !strings.Contains(err.Error(), wrong) {
+		if _, err := read(text); err == nil || !strings.Contains(err.Error(), wrong) {
 			t.Errorf("%s: %v", text, err)
 		}
 	}
-	if c, err := read(`{"mac":{"title":"Ada & Çö 2.0","id":"com.example.shop"}}`); err != nil || !c.Mac.App {
+	if c, err := read(`{"title":"Ada & Çö 2.0","mac":{"id":"com.example.shop"}}`); err != nil || c.Mac.Output != AppZip || !c.Set["mac.id"] || c.Set["mac.output"] {
 		t.Errorf("%+v, %v", c, err)
 	}
 	// A new file only has the section if it is of use

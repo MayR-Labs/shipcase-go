@@ -8,6 +8,7 @@ import (
 
 	"github.com/MayR-Labs/shipcase-go/internal/config"
 	"github.com/MayR-Labs/shipcase-go/internal/nextjs"
+	"github.com/MayR-Labs/shipcase-go/internal/target"
 	"github.com/spf13/cobra"
 )
 
@@ -45,15 +46,26 @@ func (p *packer) writeConfig(replace bool) error {
 	if err != nil {
 		return err
 	}
+	p.about(project)
 	targets, err := p.choose()
 	if err != nil {
 		return err
 	}
-	p.Name, p.Targets = project.Name, nil
-	for _, t := range targets {
-		p.Targets = append(p.Targets, t.String())
+	p.Name = project.Name
+	if err := p.save(p.Config, targets, replace); err != nil {
+		return err
 	}
-	p.Schema = "./" + config.SchemaFile
+	p.say("Made %s, and %s for the help that editors give.\nFill in what the app needs, then run shipcase build.", file, config.SchemaFile)
+	return nil
+}
+
+// save writes the project's file, and the schema that it points at
+func (p *packer) save(c *config.Config, targets []target.Target, replace bool) error {
+	c.Targets = nil
+	for _, t := range targets {
+		c.Targets = append(c.Targets, t.String())
+	}
+	c.Schema = "./" + config.SchemaFile
 	schema := filepath.Join(p.dir, filepath.FromSlash(config.SchemaFile))
 	if err := os.MkdirAll(filepath.Dir(schema), 0o755); err != nil {
 		return err
@@ -61,9 +73,5 @@ func (p *packer) writeConfig(replace bool) error {
 	if err := os.WriteFile(schema, config.Schema, 0o644); err != nil {
 		return err
 	}
-	if err := config.Write(p.dir, p.Config, replace); err != nil {
-		return err
-	}
-	p.say("Made %s, and %s for the help that editors give.\nFill in what the app needs, then run shipcase.", file, config.SchemaFile)
-	return nil
+	return config.Write(p.dir, c, replace)
 }

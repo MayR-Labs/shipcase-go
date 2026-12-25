@@ -179,28 +179,29 @@ func read(dir string) (files.Set, error) {
 }
 
 // CheckIcon makes sure that a picture can be the icon
-func CheckIcon(setting, file string) error {
+func CheckIcon(file string) error {
 	f, err := os.Open(file)
 	if err != nil {
-		return fmt.Errorf("%s: %w", setting, err)
+		return fmt.Errorf("icon: %w", err)
 	}
 	defer f.Close()
 	size, err := png.DecodeConfig(f)
 	if err != nil {
-		return fmt.Errorf("%s: %s is not a PNG picture", setting, file)
+		return fmt.Errorf("icon: %s is not a PNG picture", file)
 	}
 	if size.Width != size.Height || size.Width < 256 {
-		return fmt.Errorf("%s is %d by %d pixels. It should be square, and at least 256 by 256", setting, size.Width, size.Height)
+		return fmt.Errorf("the icon is %d by %d pixels. It should be square, and at least 256 by 256", size.Width, size.Height)
 	}
 	return nil
 }
 
-// App is what Electron has to know about the app. Icon is a file on disk. The
-// last four are for Macs, and Mac has an icon in their own format.
+// App is what Electron has to know about the app. Title is empty if nobody chose
+// one, and Icon is a file on disk. The last three are for Macs, and Mac has an
+// icon in their own format.
 type App struct {
-	Name, Icon       string
-	Title, ID, Opens string
-	Mac              []byte
+	Name, Title, Icon string
+	ID, Opens         string
+	Mac               []byte
 }
 
 var plistID = regexp.MustCompile(`(<key>CFBundleIdentifier</key>\s*<string>)com\.github\.Electron(</string>)`)
@@ -236,7 +237,7 @@ func Add(set, electron files.Set, dir string, a App, o config.ElectronOptions, t
 			if err != nil {
 				return "", err
 			}
-			b = fill(b, plistName, cmp.Or(a.Title, o.Title, a.Name))
+			b = fill(b, plistName, cmp.Or(a.Title, a.Name))
 			if a.ID != "" {
 				b = fill(b, plistID, a.ID)
 			}
@@ -251,7 +252,11 @@ func Add(set, electron files.Set, dir string, a App, o config.ElectronOptions, t
 	if err != nil {
 		return "", err
 	}
-	options, err := json.Marshal(o)
+	options, err := json.Marshal(struct {
+		config.ElectronOptions
+		Title string `json:"title"`
+		Icon  bool   `json:"icon"`
+	}{o, a.Title, a.Icon != ""})
 	if err != nil {
 		return "", err
 	}

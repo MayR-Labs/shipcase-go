@@ -2,13 +2,13 @@
 
 Where the work stands, for whoever goes on with it. Updated with every phase.
 
-**Now:** phase 1 of 7 is done. Shipcase packs Next.js apps, with everything that mlpack could do.
+**Now:** phase 2 of 7 is done. Shipcase packs Next.js apps. `shipcase build` asks what to make, and can keep the answers in `shipcase.json`.
 
 | Phase | Status |
 |---|---|
 | 1. Own repository, from mlpack's code | done |
-| 2. `shipcase build`, and the questions about the config file | next |
-| 3. A Mac program that makes and opens its own `.app` | |
+| 2. `shipcase build`, and the questions about the config file | done |
+| 3. A Mac program that makes and opens its own `.app` | next |
 | 4. React and Nuxt | |
 | 5. Signing and installers | |
 | 6. README, CI and releases | |

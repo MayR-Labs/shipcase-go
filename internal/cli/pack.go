@@ -36,12 +36,16 @@ type packer struct {
 	*config.Config
 	dir       string
 	skipBuild bool
-	init      bool // only choosing, for the project's file
+	init      bool           // only choosing, for the project's file
+	found     bool           // the project has a file with choices
+	base      *config.Config // what is in that file, without the flags
 	out, log  io.Writer
 
 	ask     func(*questions) error // nil if nobody can answer
-	cache   string                 // folder for downloads
-	node    string                 // version of Node to include
+	pick    func(title string, choices ...string) (int, error)
+	again   string // the command that gives the same answers
+	cache   string // folder for downloads
+	node    string // version of Node to include
 	nodeMin string
 	mac     *macapp.App // nil if Macs get a plain program
 }
@@ -62,7 +66,7 @@ func (p *packer) run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	targets, err := p.choose()
+	targets, err := p.decide(project)
 	if err != nil {
 		return err
 	}
@@ -100,6 +104,11 @@ func (p *packer) run(ctx context.Context) error {
 		outs = p.Out
 	}
 	p.nodeMin = project.NodeMin
+	if p.Icon != "" { // find out now, not after a long build
+		if err := electron.CheckIcon(p.icon()); err != nil {
+			return err
+		}
+	}
 	if err := p.prepareMac(targets); err != nil {
 		return err
 	}
@@ -271,11 +280,6 @@ func (p *packer) fetchElectron(ctx context.Context, targets []target.Target) (ma
 		}
 		return out, nil
 	}
-	if p.Electron.Icon != "" { // find out now, not after a long build
-		if err := electron.CheckIcon("electron.icon", p.icon()); err != nil {
-			return nil, err
-		}
-	}
 	version, err := electron.Resolve(ctx, p.Electron.Version)
 	if err != nil {
 		return nil, err
@@ -289,7 +293,7 @@ func (p *packer) fetchElectron(ctx context.Context, targets []target.Target) (ma
 	return out, nil
 }
 
-func (p *packer) icon() string { return filepath.Join(p.dir, filepath.FromSlash(p.Electron.Icon)) }
+func (p *packer) icon() string { return filepath.Join(p.dir, filepath.FromSlash(p.Icon)) }
 
 // addWindow adds the program that shows the app, and returns where it is
 func (p *packer) addWindow(set files.Set, t target.Target, electronFor func() (files.Set, error)) (string, error) {
@@ -310,12 +314,12 @@ func (p *packer) addWindow(set files.Set, t target.Target, electronFor func() (f
 		if err != nil {
 			return "", err
 		}
-		a := electron.App{Name: p.Name}
-		if p.Electron.Icon != "" {
+		a := electron.App{Name: p.Name, Title: p.Title}
+		if p.Icon != "" {
 			a.Icon = p.icon()
 		}
 		if p.forMac(t) {
-			a.Title, a.ID, a.Opens, a.Mac = p.mac.Title, p.mac.ID+".window", p.mac.ID, p.mac.Icon
+			a.ID, a.Opens, a.Mac = p.mac.ID+".window", p.mac.ID, p.mac.Icon
 		}
 		return electron.Add(set, got, bundle.WindowDir, a, p.Electron, t)
 	}
@@ -401,7 +405,7 @@ func (p *packer) pack(ctx context.Context, t target.Target, launcher []byte, bui
 		return "", err
 	}
 	m := &bundle.Manifest{
-		Name: p.Name, Version: p.Version, Target: t.String(), Framework: "nextjs", Shipcase: version(),
+		Name: p.Name, Title: p.Title, Version: p.Version, Target: t.String(), Framework: "nextjs", Shipcase: version(),
 		Server: built.Server, Bytecode: p.Bytecode, Node: p.node, NodeMin: p.nodeMin, Host: p.Host, Port: p.Port, Open: p.Open, Window: window,
 		Env: p.Env, Persist: p.Persist,
 	}
@@ -410,7 +414,6 @@ func (p *packer) pack(ctx context.Context, t target.Target, launcher []byte, bui
 	defer os.Remove(part)
 	var seal *bundle.Seal
 	if p.forMac(t) {
-		m.Title = p.mac.Title
 		_, seal = p.mac.Files()
 	}
 	if err := bundle.Write(part, launcher, m, payload, seal); err != nil {

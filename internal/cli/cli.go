@@ -30,24 +30,48 @@ func Run() int {
 }
 
 func root() *cobra.Command {
+	c := &cobra.Command{
+		Use:   "shipcase",
+		Short: "Pack a web app into a single program, or an app of its own",
+		Long: `Shipcase builds your web app and packs it into one program for each system, or
+into an app with a window of its own.
+
+Run shipcase build in the project's folder. It asks what you want, and can keep
+your answers in ` + config.File + `.`,
+		Example:      "  shipcase build\n  shipcase build --target windows,mac-arm64 --window webview\n  shipcase init",
+		SilenceUsage: true, SilenceErrors: true, Version: version(),
+	}
+	c.AddCommand(buildCommand(), initCommand())
+	c.AddCommand(&cobra.Command{
+		Use: "schema", Short: "Show the JSON Schema of " + config.File, Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			_, err := cmd.OutOrStdout().Write(config.Schema)
+			return err
+		},
+	})
+	c.AddCommand(&cobra.Command{
+		Use: "version", Short: "Show the version", Args: cobra.NoArgs,
+		Run: func(cmd *cobra.Command, _ []string) { fmt.Fprintln(cmd.OutOrStdout(), version()) },
+	})
+	return c
+}
+
+func buildCommand() *cobra.Command {
 	var f config.Config
 	var skipBuild, all, yes bool
 	c := &cobra.Command{
-		Use:   "shipcase [folder]",
-		Short: "Pack a Next.js app into a single program",
-		Long: `shipcase builds a Next.js app and packs it into one program for each system, to
-install on a client's server or PC.
+		Use:   "build [folder]",
+		Short: "Build the app and pack it",
+		Long: `Builds the web app in a folder and packs it into one program for each system.
 
-Run it in the project's folder. In a terminal it asks for what you leave out.
-Options can also be kept in the project, in
-` + config.File + `, which shipcase init makes. Flags win over the file.`,
-		Example: `  shipcase
-  shipcase init
-  shipcase --all-targets --include-node
-  shipcase --target windows,mac-arm64 --include-node
-  shipcase ../shop --target linux --bytecode
-  shipcase --target windows --include-node --window electron`,
-		Args: cobra.MaximumNArgs(1), SilenceUsage: true, SilenceErrors: true, Version: version(),
+In a terminal it asks for what you leave out. If the project has a
+` + config.File + `, it offers to build with that. Flags win over the file.`,
+		Example: `  shipcase build
+  shipcase build --yes
+  shipcase build --all-targets --include-node
+  shipcase build --target windows,mac-arm64 --include-node --window webview
+  shipcase build ../shop --target linux --bytecode`,
+		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir, err := folder(args)
 			if err != nil {
@@ -57,6 +81,7 @@ Options can also be kept in the project, in
 			if err != nil {
 				return err
 			}
+			base, found := *o, exists(filepath.Join(dir, config.File))
 			for _, x := range []struct {
 				flag, option string
 				set          func()
@@ -72,7 +97,9 @@ Options can also be kept in the project, in
 				{"app-version", "version", func() { o.Version = f.Version }},
 				{"window", "window", func() { o.Window = f.Window }},
 				{"electron-version", "electron", func() { o.Electron.Version = f.Electron.Version }},
-				{"mac-app", "mac", func() { o.Mac.App = f.Mac.App }},
+				{"mac-output", "mac.output", func() { o.Mac.Output = f.Mac.Output }},
+				{"title", "title", func() { o.Title = f.Title }},
+				{"icon", "icon", func() { o.Icon = f.Icon }},
 				{"env-file", "envFile", func() { o.EnvFile = f.EnvFile }},
 				{"out", "out", func() { o.Out = f.Out }},
 			} {
@@ -84,9 +111,9 @@ Options can also be kept in the project, in
 			if err := o.Check(); err != nil {
 				return err
 			}
-			p := &packer{dir: dir, Config: o, skipBuild: skipBuild, out: cmd.OutOrStdout(), log: cmd.ErrOrStderr()}
+			p := &packer{dir: dir, Config: o, base: &base, found: found, skipBuild: skipBuild, out: cmd.OutOrStdout(), log: cmd.ErrOrStderr()}
 			if !yes && canAsk() {
-				p.ask = askTerminal
+				p.ask, p.pick = askTerminal, pickTerminal
 			}
 			return p.run(cmd.Context())
 		},
@@ -101,7 +128,9 @@ Options can also be kept in the project, in
 	fs.BoolVar(&f.Bytecode, "bytecode", false, "compile the server code, so that its source is not shipped. Includes Node. Each system has to be packed on its own kind")
 	fs.StringVar(&f.Window, "window", config.NoWindow, "show the app in a window of its own: webview uses the web view of the system, electron brings its own Chromium, and none leaves it to the browser")
 	fs.StringVar(&f.Electron.Version, "electron-version", "", "version of Electron for --window electron, such as 45.8.2 (default the newest)")
-	fs.BoolVar(&f.Mac.App, "mac-app", true, "if the app has a window, make a .app in a zip for Macs. --mac-app=false makes a plain program")
+	fs.StringVar(&f.Mac.Output, "mac-output", config.AppZip, "what Macs get, if the app has a window: app is a .app in a zip, and executable a plain program")
+	fs.StringVar(&f.Title, "title", "", "the name that people see, such as \"Acme Shop\"")
+	fs.StringVar(&f.Icon, "icon", "", "a square PNG file in the project")
 	fs.StringVar(&f.Name, "name", "", "name of the program (default from package.json)")
 	fs.StringVar(&f.Version, "app-version", "", "version of the app (default from package.json)")
 	fs.StringVarP(&f.Out, "out", "o", "", "folder for the packed programs (default a new one in shipcase/builds, named after the time)")
@@ -110,20 +139,10 @@ Options can also be kept in the project, in
 	fs.BoolVar(&skipBuild, "skip-build", false, "pack the last build that shipcase made")
 	fs.BoolVarP(&yes, "yes", "y", false, "ask nothing, and use the usual choices for what is left out")
 	c.MarkFlagsMutuallyExclusive("target", "all-targets")
-	c.AddCommand(initCommand())
-	c.AddCommand(&cobra.Command{
-		Use: "schema", Short: "Show the JSON Schema of " + config.File, Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			_, err := cmd.OutOrStdout().Write(config.Schema)
-			return err
-		},
-	})
-	c.AddCommand(&cobra.Command{
-		Use: "version", Short: "Show the version", Args: cobra.NoArgs,
-		Run: func(cmd *cobra.Command, _ []string) { fmt.Fprintln(cmd.OutOrStdout(), version()) },
-	})
 	return c
 }
+
+func exists(file string) bool { _, err := os.Stat(file); return err == nil }
 
 // folder is the project's folder, which is this one if none is given
 func folder(args []string) (string, error) {

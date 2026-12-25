@@ -14,6 +14,8 @@
     "$schema": { "type": "string", "description": "Where this schema is, so that editors can help." },
     "framework": { "type": "string", "enum": ["nextjs", "next"], "description": "What the app is made with." },
     "name": { "type": "string", "pattern": "^([a-z0-9]([a-z0-9._-]*[a-z0-9])?)?$", "description": "Name of the program. Normally the one in package.json." },
+    "title": { "type": "string", "default": "", "pattern": "^([^/:\\\\<>\"|?*. ]([^/:\\\\<>\"|?*]*[^/:\\\\<>\"|?*. ])?)?$", "description": "The name that people see, such as Acme Shop. Normally the name of the program, and the title of the page in the title bar." },
+    "icon": { "type": "string", "default": "", "pattern": "^$|\\.[pP][nN][gG]$", "description": "A square PNG file in the project, of 256 by 256 pixels or more. 1024 by 1024 is best." },
     "version": { "type": "string", "pattern": "^[^/\\\\: ]*$", "description": "Version of the app. Normally the one in package.json." },
     "targets": {
       "type": "array",
@@ -45,8 +47,6 @@
       "description": "How the window looks and works, if window is electron.",
       "properties": {
         "version": { "type": "string", "pattern": "^(v?\\d+\\.\\d+\\.\\d+[\\w.-]*)?$", "description": "Which Electron to use, such as 45.8.2. Normally the newest." },
-        "title": { "type": "string", "default": "", "description": "The name that people see, in the title bar, the menu and the Dock. Normally the name of the app, and the title of the page in the title bar." },
-        "icon": { "type": "string", "default": "", "pattern": "^$|\\.[pP][nN][gG]$", "description": "A square PNG file in the project, of 256 by 256 pixels or more. 1024 by 1024 is best." },
         "width": { "type": "integer", "minimum": 100, "maximum": 10000, "default": 1280 },
         "height": { "type": "integer", "minimum": 100, "maximum": 10000, "default": 800 },
         "minWidth": { "type": "integer", "minimum": 0, "maximum": 10000, "default": 0, "description": "The window can't be made narrower than this." },
@@ -65,11 +65,14 @@
     "mac": {
       "type": "object",
       "additionalProperties": false,
-      "description": "The .app that Macs get, if the app has a window.",
+      "description": "What Macs get.",
       "properties": {
-        "app": { "type": "boolean", "default": true, "description": "Make a .app in a zip, which opens without Terminal. Otherwise Macs get a plain program, like the other systems." },
-        "title": { "type": "string", "default": "", "pattern": "^([^/:\\\\. ]([^/:\\\\]*[^/:\\\\ ])?)?$", "description": "Name of the app in the Finder and the Dock. Normally electron.title, or else the name of the app." },
-        "icon": { "type": "string", "default": "", "pattern": "^$|\\.[pP][nN][gG]$", "description": "A square PNG file in the project, of 256 by 256 pixels or more. 1024 by 1024 is best. Normally electron.icon." },
+        "output": {
+          "type": "string",
+          "enum": ["executable", "app"],
+          "default": "app",
+          "description": "If the app has a window, app is a .app in a zip. executable is a plain program, like on other systems."
+        },
         "id": { "type": "string", "default": "", "pattern": "^([A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+)?$", "description": "What macOS knows the app by, such as com.example.shop. Keep the same one in every version. Normally shipcase. and the name of the app." }
       }
     },

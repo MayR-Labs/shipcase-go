@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -9,24 +10,125 @@ import (
 
 	"charm.land/huh/v2"
 	"github.com/MayR-Labs/shipcase-go/internal/config"
+	"github.com/MayR-Labs/shipcase-go/internal/nextjs"
 	"github.com/MayR-Labs/shipcase-go/internal/target"
 	"golang.org/x/term"
 )
 
-// questions are the options that nobody chose yet, with the usual answers.
-// The framework is not among them while there is only one.
+// questions are the options that nobody chose yet, with the usual answers
 type questions struct {
-	askTargets, askNode, askBytecode, askWindow bool
+	askTargets, askNode, askBytecode, askWindow, askMac bool
 
 	targets        []target.Target
 	node, bytecode bool
-	window         string
+	window, mac    string
+}
+
+func (q *questions) has(system string) bool {
+	return slices.ContainsFunc(q.targets, func(t target.Target) bool { return t.OS == system })
 }
 
 // canBytecode tells whether this computer can make bytecode for the targets,
 // and whether there is Node to go with it
 func (q *questions) canBytecode() bool {
 	return q.node && len(q.targets) > 0 && !slices.ContainsFunc(q.targets, func(t target.Target) bool { return !t.RunsOn(target.Host()) })
+}
+
+// canMac tells whether there is a choice in what Macs get
+func (q *questions) canMac() bool { return q.window != config.NoWindow && q.has("darwin") }
+
+// about says what was found in the folder
+func (p *packer) about(project *nextjs.Project) {
+	p.say("Found %s, made with Next.js %s.", project.Name, project.Next)
+}
+
+// decide settles what to pack: with the project's file, if there is one and the
+// person wants it, or by asking. It offers to keep new answers.
+func (p *packer) decide(project *nextjs.Project) ([]target.Target, error) {
+	p.about(project)
+	again := false
+	if p.pick != nil && p.found {
+		p.say("\n%s\n", p.summary())
+		n, err := p.pick("Build with "+config.File+"?", "Yes, build with it", "No, let me choose again", "Stop")
+		if err != nil {
+			return nil, err
+		}
+		if n == 2 {
+			return nil, errStopped
+		}
+		again = n == 1
+	}
+	if again {
+		for _, option := range []string{"targets", "includeNode", "bytecode", "window", "mac.output"} {
+			delete(p.Set, option)
+		}
+	}
+	asked := false
+	if ask := p.ask; ask != nil {
+		p.ask = func(q *questions) error {
+			asked = true
+			if again { // start from what the file says
+				q.node, q.bytecode = p.IncludeNode, p.Bytecode
+			}
+			return ask(q)
+		}
+	}
+	targets, err := p.choose()
+	if err != nil || !asked || p.pick == nil {
+		return targets, err
+	}
+	question := "Save these choices to " + config.File + "?"
+	if p.found {
+		question = "Update " + config.File + " with these choices?"
+	}
+	n, err := p.pick(question, "Yes", "No")
+	if err != nil {
+		return nil, err
+	}
+	if n == 1 {
+		p.say("To do this again without questions:\n  %s\n", p.again)
+		return targets, nil
+	}
+	c := *p.Config
+	c.Version, c.Out = "", "" // flags for one time
+	if c.Name == "" {
+		c.Name = project.Name
+	}
+	if p.found { // other flags were for this time only
+		c = *p.base
+		c.IncludeNode, c.Bytecode, c.Window, c.Mac.Output = p.IncludeNode, p.Bytecode, p.Window, p.Mac.Output
+	}
+	if err := p.save(&c, targets, p.found); err != nil {
+		return nil, err
+	}
+	p.say("Saved in %s. Next time, shipcase build --yes does this without questions.\n", config.File)
+	return targets, nil
+}
+
+// summary shows what the project's file says
+func (p *packer) summary() string {
+	yes := map[bool]string{true: "yes", false: "no"}
+	targets, _ := target.Parse(p.Targets)
+	var names []string
+	for _, t := range targets {
+		names = append(names, t.Label())
+	}
+	lines := []string{
+		config.File + " says:",
+		"  Systems       " + cmp.Or(strings.Join(names, ", "), "not chosen yet"),
+		"  Node inside   " + yes[p.IncludeNode || p.Bytecode],
+		"  Bytecode      " + yes[p.Bytecode],
+		"  Window        " + map[string]string{config.NoWindow: "none, people use their browser", config.WebView: "its own, with the system's web view", config.Electron: "its own, with Electron"}[p.Window],
+	}
+	if (&questions{targets: targets, window: p.Window}).canMac() {
+		lines = append(lines, "  On a Mac      "+macLabels[p.Mac.Output])
+	}
+	return strings.Join(lines, "\n")
+}
+
+var macLabels = map[string]string{
+	config.AppZip:     "Native macOS application (.app), in a zip",
+	config.Executable: "Standalone executable",
 }
 
 // choose settles the targets, Node and bytecode. It asks for what is not in a
@@ -43,28 +145,25 @@ func (p *packer) choose() ([]target.Target, error) {
 		p.IncludeNode, p.Set["includeNode"] = true, true
 	}
 	q := &questions{
-		askTargets: len(targets) == 0, askNode: !p.Set["includeNode"], askBytecode: !p.Set["bytecode"], askWindow: !p.Set["window"],
-		targets: targets, node: p.IncludeNode, bytecode: p.Bytecode, window: p.Window,
+		askTargets: !p.Set["targets"] || len(targets) == 0, askNode: !p.Set["includeNode"], askBytecode: !p.Set["bytecode"], askWindow: !p.Set["window"], askMac: !p.Set["mac.output"],
+		targets: targets, node: p.IncludeNode, bytecode: p.Bytecode, window: p.Window, mac: p.Mac.Output,
 	}
-	if q.askTargets && slices.Contains(target.All, target.Host()) {
+	if len(targets) == 0 && slices.Contains(target.All, target.Host()) {
 		q.targets = []target.Target{target.Host()}
 	}
-	asks := q.askTargets || q.askNode || q.askWindow || q.askBytecode && q.canBytecode()
+	asks := q.askTargets || q.askNode || q.askWindow || q.askBytecode && q.canBytecode() || q.askMac && q.canMac()
 	if p.ask != nil && asks {
 		q.node = q.node || q.askNode
-		q.bytecode = q.bytecode || q.askBytecode
 		if err := p.ask(q); err != nil {
 			return nil, err
 		}
-		if q.askBytecode && !q.canBytecode() {
+		if q.bytecode && q.askBytecode && !q.canBytecode() {
 			if q.bytecode = false; q.node {
 				p.say("The server code stays plain JavaScript, because this computer can't make bytecode for all of these systems.")
 			}
 		}
-		p.IncludeNode, p.Bytecode, p.Window = q.node, q.bytecode, q.window
-		if !p.init {
-			p.say("To do this again without questions:\n  %s\n", q.command(os.Args[1:]))
-		}
+		p.IncludeNode, p.Bytecode, p.Window, p.Mac.Output = q.node, q.bytecode, q.window, q.mac
+		p.again = q.command(os.Args[1:])
 	}
 	if len(q.targets) == 0 {
 		return nil, fmt.Errorf("choose a system with --target. The choices are %s", strings.Join(target.Names(), ", "))
@@ -102,7 +201,10 @@ func (q *questions) command(args []string) string {
 	if q.askWindow {
 		out = append(out, "--window "+q.window)
 	}
-	return strings.Join(out, " ")
+	if q.askMac && q.canMac() {
+		out = append(out, "--mac-output "+q.mac)
+	}
+	return strings.Join(append(out, "--yes"), " ")
 }
 
 // canAsk tells whether a person is at the other end
@@ -110,35 +212,104 @@ func canAsk() bool {
 	return os.Getenv("CI") == "" && term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stderr.Fd()))
 }
 
-func askTerminal(q *questions) error {
-	var systems []huh.Option[target.Target]
-	for _, t := range target.All {
-		systems = append(systems, huh.NewOption(fmt.Sprintf("%-23s %s", t.Label(), t), t))
+var errStopped = errors.New("stopped. Nothing was packed")
+
+func show(groups ...*huh.Group) error {
+	err := huh.NewForm(groups...).WithOutput(os.Stderr).WithAccessible(os.Getenv("ACCESSIBLE") != "" || os.Getenv("TERM") == "dumb").Run()
+	if errors.Is(err, huh.ErrUserAborted) {
+		return errStopped
 	}
-	form := huh.NewForm(
-		huh.NewGroup(huh.NewMultiSelect[target.Target]().
-			Title("Which systems do you want to pack for?").
-			Description("Space ticks one, Ctrl+A ticks all, Enter goes on").
-			Options(systems...).
-			Height(len(systems)+2). // with the two lines above, or some are hidden
-			Validate(func(ts []target.Target) error {
-				if len(ts) == 0 {
-					return errors.New("tick at least one, with Space")
+	return err
+}
+
+// pickTerminal asks for one of a few answers, and returns its number
+func pickTerminal(title string, choices ...string) (int, error) {
+	n := 0
+	var options []huh.Option[int]
+	for i, c := range choices {
+		options = append(options, huh.NewOption(c, i))
+	}
+	return n, show(huh.NewGroup(huh.NewSelect[int]().Title(title).Options(options...).Value(&n)))
+}
+
+// systems are what people choose from first, and then the processors
+var systems = []struct{ os, label string }{{"darwin", "macOS"}, {"windows", "Windows"}, {"linux", "Linux"}}
+
+var processors = map[string]map[string]string{
+	"darwin": {"arm64": "Apple Silicon (ARM64)", "amd64": "Intel (AMD64)"},
+	"linux":  {"amd64": "Intel or AMD (AMD64)", "arm64": "ARM (ARM64)"},
+}
+
+func askTerminal(q *questions) error {
+	var chosen []string
+	archs := map[string]*[]string{}
+	var options []huh.Option[string]
+	for _, s := range systems {
+		options = append(options, huh.NewOption(s.label, s.os))
+		list := []string{}
+		for _, t := range q.targets {
+			if t.OS == s.os {
+				list = append(list, t.Arch)
+			}
+		}
+		if len(list) > 0 {
+			chosen = append(chosen, s.os)
+		} else {
+			for _, t := range target.All { // both, until the person says otherwise
+				if t.OS == s.os {
+					list = append(list, t.Arch)
 				}
-				return nil
-			}).
-			Value(&q.targets)).
-			WithHide(!q.askTargets),
+			}
+		}
+		archs[s.os] = &list
+	}
+	atLeastOne := func(list []string) error {
+		if len(list) == 0 {
+			return errors.New("tick at least one, with Space")
+		}
+		return nil
+	}
+	many := func(title string, options []huh.Option[string], value *[]string) *huh.MultiSelect[string] {
+		return huh.NewMultiSelect[string]().Title(title).Description("Space ticks one, Enter goes on").
+			Options(options...).Height(len(options) + 2). // with the two lines above, or some are hidden
+			Validate(atLeastOne).Value(value)
+	}
+	// What was ticked, as targets. Later questions depend on it.
+	settle := func() {
+		if !q.askTargets {
+			return
+		}
+		q.targets = nil
+		for _, t := range target.All {
+			if slices.Contains(chosen, t.OS) && slices.Contains(*archs[t.OS], t.Arch) {
+				q.targets = append(q.targets, t)
+			}
+		}
+	}
+	archGroup := func(system, title string) *huh.Group {
+		var options []huh.Option[string]
+		for _, t := range target.All {
+			if t.OS == system {
+				options = append(options, huh.NewOption(processors[system][t.Arch], t.Arch))
+			}
+		}
+		return huh.NewGroup(many(title, options, archs[system])).
+			WithHideFunc(func() bool { return !q.askTargets || !slices.Contains(chosen, system) })
+	}
+	err := show(
+		huh.NewGroup(many("Which platforms do you want to build for?", options, &chosen)).WithHide(!q.askTargets),
+		archGroup("darwin", "Which Macs?"),
+		archGroup("linux", "Which Linux computers?"),
 		huh.NewGroup(huh.NewConfirm().
-			Title("Put Node inside?").
-			Description("The client then doesn't have to install it. Adds about 45 MB.").
+			Title("Put Node.js inside?").
+			Description("People then don't have to install it. Adds about 45 MB.").
 			Value(&q.node)).
 			WithHide(!q.askNode),
 		huh.NewGroup(huh.NewConfirm().
 			Title("Compile the server code to bytecode?").
-			Description("The client then gets no source. Hard to copy, but not impossible.").
+			Description("Your source is then harder to read, but not impossible.").
 			Value(&q.bytecode)).
-			WithHideFunc(func() bool { return !q.askBytecode || !q.canBytecode() }),
+			WithHideFunc(func() bool { settle(); return !q.askBytecode || !q.canBytecode() }),
 		huh.NewGroup(huh.NewSelect[string]().
 			Title("How do people open the app?").
 			Description("For a server, choose the browser.").
@@ -149,10 +320,21 @@ func askTerminal(q *questions) error {
 			).
 			Value(&q.window)).
 			WithHide(!q.askWindow),
-	).WithOutput(os.Stderr).WithAccessible(os.Getenv("ACCESSIBLE") != "" || os.Getenv("TERM") == "dumb")
-	err := form.Run()
-	if errors.Is(err, huh.ErrUserAborted) {
-		return errors.New("stopped. Nothing was packed")
-	}
+		huh.NewGroup(huh.NewSelect[string]().
+			Title("What should Macs get?").
+			Options(labelled(config.MacOutputs, macLabels)...).
+			Value(&q.mac)).
+			WithHideFunc(func() bool { settle(); return !q.askMac || !q.canMac() }),
+	)
+	settle()
 	return err
+}
+
+// labelled makes the choices of a question, the usual one first
+func labelled(values []string, labels map[string]string) []huh.Option[string] {
+	var out []huh.Option[string]
+	for i := len(values) - 1; i >= 0; i-- {
+		out = append(out, huh.NewOption(labels[values[i]], values[i]))
+	}
+	return out
 }

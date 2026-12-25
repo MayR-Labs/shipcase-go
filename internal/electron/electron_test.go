@@ -82,8 +82,8 @@ func TestElectron(t *testing.T) {
 	}
 
 	set := files.Set{}
-	o := config.ElectronOptions{Title: "Ada & $1 Shop", Width: 900}
-	program, err := Add(set, got, "window", App{Name: "shop", Icon: "icon.png", ID: "com.example.shop.window", Opens: "com.example.shop", Mac: []byte("icns")}, o, arm)
+	o := config.ElectronOptions{Width: 900}
+	program, err := Add(set, got, "window", App{Name: "shop", Title: "Ada & $1 Shop", Icon: "icon.png", ID: "com.example.shop.window", Opens: "com.example.shop", Mac: []byte("icns")}, o, arm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestElectron(t *testing.T) {
 	if !strings.Contains(plist, "<string>Ada &amp; $1 Shop</string><key>CFBundleExecutable</key><string>Electron</string><key>CFBundleIdentifier</key>\n<string>com.example.shop.window</string>") {
 		t.Errorf("Info.plist is %s", plist)
 	}
-	if b := string(set["window/shop.app/Contents/Resources/app/options.json"].Data); !strings.Contains(b, `"width":900`) {
+	if b := string(set["window/shop.app/Contents/Resources/app/options.json"].Data); !strings.Contains(b, `"width":900`) || !strings.Contains(b, `"title":"Ada`) {
 		t.Errorf("the options are %s", b)
 	}
 	if b := string(set["window/shop.app/Contents/Resources/electron.icns"].Data); b != "icns" {
@@ -112,7 +112,7 @@ func TestElectron(t *testing.T) {
 
 func TestCheckIcon(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "icon.png")
-	if CheckIcon("electron.icon", file) == nil {
+	if CheckIcon(file) == nil {
 		t.Error("a missing icon was fine")
 	}
 	for _, c := range []struct {
@@ -122,12 +122,12 @@ func TestCheckIcon(t *testing.T) {
 		var b bytes.Buffer
 		png.Encode(&b, image.NewGray(image.Rect(0, 0, c.w, c.h)))
 		os.WriteFile(file, b.Bytes(), 0o600)
-		if err := CheckIcon("electron.icon", file); (err == nil) != c.fine {
+		if err := CheckIcon(file); (err == nil) != c.fine {
 			t.Errorf("%d by %d: %v", c.w, c.h, err)
 		}
 	}
 	os.WriteFile(file, []byte("not a picture"), 0o600)
-	if CheckIcon("electron.icon", file) == nil {
+	if CheckIcon(file) == nil {
 		t.Error("text was fine as an icon")
 	}
 }
