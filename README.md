@@ -1,342 +1,159 @@
-# shipcase
+# Shipcase
 
-Packs a Next.js app into one program, to install on a client's server or PC. An internal MayR Labs tool.
+<sub>Made by [MLabs](https://opensource.mlabs.ng) · free and open source</sub>
+
+**Shipcase** packs your web app into a single program. People run one file. They don't need Node.js, Docker or a terminal, and it can become an app on their computer, with its own window and icon.
 
 ```bash
-cd acme-shop-nextjs
-shipcase                                  # asks what to pack for
-shipcase --all-targets --include-node     # or say it
+cd my-shop
+shipcase build
 ```
 
 ```
-shipcase/builds/2026-12-24_165856/
-  acme-shop-1_4_0-linux-x64          60 MB, nothing else to install
-  acme-shop-1_4_0-linux-arm64
-  acme-shop-1_4_0-darwin-x64
-  acme-shop-1_4_0-darwin-arm64
-  acme-shop-1_4_0-windows-x64.exe    51 MB
+Found my-shop, made with Next.js 16.4.6.
+Which platforms do you want to build for?
+Which Macs?
+Put Node.js inside?
+How do people open the app?
+What should Macs get?
+Save these choices to shipcase.json?
 ```
 
-**[How to deploy a packed app](docs/DEPLOYMENT.md)** on a server, in an office or on one computer.
+Your app stays as it is. API routes, server actions and server rendering keep working, because the real server is inside.
 
-The client gets one file and runs it. With `--include-node` they don't need Node. The version in the name has no dots, because macOS would take `.0-darwin-x64` for a file type and not open it.
+| Framework | Works with | Size, about |
+|---|---|---|
+| **Next.js** | the server, and `output: "export"` | 60 MB, with Node.js inside |
+| **Nuxt** | the server, and `nuxt generate` | 45 MB, with Node.js inside |
+| **React, Vue, Svelte** and others with Vite, or Create React App | apps that run in the browser only | 8 MB. Node.js isn't needed |
+
+SvelteKit, Astro, Remix, React Router as a framework, TanStack Start, SolidStart, Angular and Gatsby don't work yet.
 
 ## Install
 
-This repository is private, so only people in the MayR-Labs organisation with access to it can install shipcase. You need the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`.
+| | |
+|---|---|
+| **Homebrew** (macOS, Linux) | `brew install mayr-labs/tap/shipcase` |
+| **winget** (Windows) | `winget install MayRLabs.Shipcase` |
+| **Script** (macOS, Linux) | `curl -sSL https://raw.githubusercontent.com/MayR-Labs/shipcase-go/main/install.sh \| bash` |
 
-On macOS or Linux:
-
-```bash
-gh api repos/MayR-Labs/shipcase-go/contents/install.sh -H "Accept: application/vnd.github.raw" | sh
-```
-
-On Windows, in PowerShell:
+With **Scoop** (Windows):
 
 ```powershell
-gh api repos/MayR-Labs/shipcase-go/contents/install.ps1 -H "Accept: application/vnd.github.raw" | Out-String | iex
+scoop bucket add mayr-labs https://github.com/MayR-Labs/scoop-bucket
+scoop install mayr-labs/shipcase
 ```
 
-It goes in `~/.local/bin`, or `%LocalAppData%\Programs\shipcase` on Windows. Set `SHIPCASE_BIN` to use another folder. To update, run `shipcase update`.
+`go install` doesn't work, because the programs that go in front of packed apps are built first. See [Work on it](#work-on-it).
 
-If the install says "Not Found", you are signed in to an account without access. `gh auth status` shows which one.
+## Build
 
-## What it protects
+`shipcase build` runs your project's own build script, then packs the result for each system you chose. You can build for all of them on one computer.
 
-Be honest with yourself about this before you promise a client or a partner anything.
+If the project has a `shipcase.json`, Shipcase shows what it says and asks whether to build with it. Without questions, such as in CI:
 
-| | What a client can get out |
-|---|---|
-| Next.js as it is | Readable server code, and often `.env` |
-| `shipcase` | Minified server code, in the app's folder once it has run |
-| `shipcase --bytecode` | V8 bytecode. Tools can turn it back into rough code, with real effort |
-| Logic that runs on your own server | Nothing |
-
-- Browser code is public in every case.
-- Text in the code, such as prompts, SQL and error messages, can be read even in bytecode.
-- **Never ship a secret that is yours.** Anything the app can read, the client can read. Keep valuable logic and your own API keys behind an API that you host.
-
-shipcase never packs `.env` files, TypeScript source or source maps. Settings from a `.env` file are only packed if you name it in `envFile`. After a build it looks for the values of your `.env` secrets in the output, and warns you if it finds one.
-
-## Pack an app
-
-Run `shipcase` in the project's folder. It uses the project's own build script and package manager, and turns on Next.js's standalone output by itself, so the project needs no changes.
-
-In a terminal, shipcase asks for the systems, Node, bytecode and the window, unless a flag or `shipcase.json` says so already. Then it prints the command that does the same without questions. In CI and scripts, or with `--yes`, it asks nothing: it packs for this computer, without Node, unless you say otherwise.
-
-Each run makes a new folder in `shipcase/builds`, named after the time. Git ignores it, and shipcase never deletes an old one. If one system can't be packed, the others still are.
+```bash
+shipcase build --yes
+shipcase build --target mac-arm64,windows --include-node --window webview --yes
+```
 
 | Option | What it does |
 |---|---|
-| `--target`, `-t` | `linux-x64`, `linux-arm64`, `darwin-x64`, `darwin-arm64`, `windows-x64`. `linux` and `windows` mean x64, `mac` means both kinds. Repeat it, or separate with commas |
+| `--target`, `-t` | `linux-x64`, `linux-arm64`, `darwin-x64`, `darwin-arm64`, `windows-x64`. `darwin` is macOS. `mac` means both kinds of Mac |
 | `--all-targets` | All five |
-| `--include-node` | Put Node inside. It is downloaded from nodejs.org once, and checked |
-| `--node-version 24` | Which Node, if not the one on this computer |
-| `--bytecode` | Compile the server code. See below |
-| `--build-command "..."` | Build another way |
-| `--skip-build` | Pack the last build that shipcase made |
-| `--window webview` | Show the app in [a window of its own](#a-window-of-its-own). `electron` brings its own Chromium |
-| `--electron-version 45.8.2` | Which Electron, if not the newest |
-| `--mac-app=false` | Make a plain program for Macs, and not [a `.app` in a zip](#a-app-for-macs) |
-| `--env-file FILE` | Pack the settings in a `.env` file as the app's defaults. See `envFile` below |
-| `--name`, `--app-version` | Change the file name |
-| `--out`, `-o` | Put the programs in this folder instead |
-| `--yes`, `-y` | Ask nothing |
+| `--include-node` | Put Node.js inside, so that nobody has to install it |
+| `--window webview` | Show the app in a window of its own. `electron` does it with a Chromium of its own |
+| `--mac-output`, `--windows-output`, `--linux-output` | [What people get](#an-app-on-their-computer) |
+| `--title`, `--icon` | The name and the picture that people see |
+| `--skip-build` | Pack the last build again |
 
-### shipcase.json
+`shipcase build --help` lists the rest, and [Configuration](docs/configuration.md) explains `shipcase.json`.
 
-Options can be kept in the project. Everything is optional, and flags win.
+## An app on their computer
 
-```bash
-shipcase init
-```
+If the app has a window, you choose what each system gets.
 
-This asks for the systems, Node, bytecode and the window, and makes the file with your answers and the other common settings, ready to fill in. With `--yes` it asks nothing. It leaves a file that is already there alone, unless you add `--force`.
-
-The file follows a [JSON Schema](internal/config/schema.json), and shipcase stops at a setting it doesn't know. `shipcase init` puts a copy in `shipcase/schema.json`, so that VS Code and others complete the settings and explain them. Commit it with the project. After an update of shipcase, `shipcase schema > shipcase/schema.json` renews it.
-
-```json
-{
-  "$schema": "./shipcase/schema.json",
-  "name": "acme-shop",
-  "targets": ["linux", "windows"],
-  "includeNode": true,
-  "bytecode": false,
-  "port": 3000,
-  "host": "127.0.0.1",
-  "open": false,
-  "window": "none",
-  "envFile": ".env.client",
-  "env": { "DATABASE_URL": "file:${SHIPCASE_DATA}/shop.sqlite" },
-  "persist": ["uploads"],
-  "include": ["drizzle"],
-  "exclude": ["docs"]
-}
-```
-
-| Setting | What it is for |
-|---|---|
-| `env` | Default settings. They are packed as plain text, so no secrets |
-| `envFile` | Read more default settings from a `.env` file. `env` wins over it, and `HOST` and `PORT` in either win over `host` and `port` |
-| `persist` | Folders the app writes to. They are kept through updates, and start empty |
-| `include` | Files the app reads that Next.js did not notice, such as database migrations |
-| `exclude` | Files to leave out. shipcase lists what it took from the project, so look there first |
-| `open` | Open the browser when the app starts |
-| `window` | `none`, `webview` or `electron`. See below |
-| `electron` | How the Electron window looks and works. See below |
-| `mac` | The name and icon of [the `.app` for Macs](#a-app-for-macs) |
-| `ignoreNative` | Packages with compiled code that the app doesn't need on the target |
-
-`nodeVersion`, `buildCommand`, `version`, `framework` and `out` work too.
-
-**`envFile` packs what is in the file, as plain text.** shipcase never does that by itself, so point it at a file made for the client, such as `.env.client`, and not at your own `.env`. It lists the names it packed, and warns about those that look like secrets. Secrets go in the `.env` on the client's computer instead. Of the `${...}` in a value, only `${SHIPCASE_DATA}` is filled in.
-
-**Folders matter.** Each version of the app has its own folder on the client's computer, and an old one is deleted after an update. Anything the app writes has to go in a folder in `persist`, or in `SHIPCASE_DATA`, a variable with the path of a folder that stays.
-
-**Database migrations** can run in `register()` in Next.js's `instrumentation.ts`, before the first request. Add their folder to `include`.
-
-### A window of its own
-
-For a person's own computer, the app can look like any other program, instead of a page in the browser.
-
-| `window` | | Adds | On the client's computer |
+| | `installer`, the usual choice | `executable` | `app`, only for Macs |
 |---|---|---|---|
-| `none` | They open it in a browser | | |
-| `webview` | The web view that the system has | about 1 MB | Mac: always there. Windows: part of Windows 11, and on most Windows 10. Linux: needs WebKitGTK, `libwebkit2gtk-4.1-0` on Ubuntu and Debian |
-| `electron` | Electron, with a Chromium of its own | about 115 MB, or 150 MB on Windows. About twice that once unpacked | nothing needed |
+| **You share** | one program | one program | a zip |
+| **They** | run it once | run it each time | drag the app to Applications |
+| **They get** | an app in Applications, the Start menu or the applications menu | nothing else | an app |
 
-Closing the window stops the app, and it can only be open once. If there is no web view, the app opens in the browser. On a server, or with `install` or `--window=false`, there is no window.
+With `installer`, the program puts the app together on their computer and opens it:
 
-Which one? `webview` keeps the file small. It is a different browser on each system, so test the app on each. Choose `electron` if it has to look and work the same everywhere, or if one of these matters:
-
-- **Signing in.** The web view of a Mac ignores cookies marked `Secure`, because a packed app has no HTTPS. If people can't stay signed in, turn that mark off in the settings of your sign-in library, or use `electron`.
-- **Sign in with Google** and some others refuse to work inside any app window, also in Electron. Use the browser for those.
-
-shipcase uses the newest Electron unless you choose one. Pack the app again now and then, because the Chromium inside only gets security fixes that way. The web view is updated with the system.
-
-#### Electron settings
-
-With `"window": "electron"`, the `electron` part of `shipcase.json` changes the window. Leave out what is fine as it is. `shipcase init` writes them all when you choose Electron.
-
-```json
-{
-  "window": "electron",
-  "electron": {
-    "title": "Acme Shop",
-    "icon": "public/icon.png",
-    "width": 1100,
-    "height": 760,
-    "minWidth": 800
-  }
-}
+```
+$ ./my-shop-1_0_0-darwin-arm64
+Making the app My Shop
+My Shop is in /Users/ada/Applications
 ```
 
-| Setting | Normally | What it does |
-|---|---|---|
-| `title` | the app's name | The name in the title bar, the menu and the Dock. Without it, the title bar follows the title of the page |
-| `icon` | Electron's | A square PNG file in the project, at least 256 by 256 pixels. 1024 by 1024 is best |
-| `width`, `height` | 1280, 800 | Size of the window at the start |
-| `minWidth`, `minHeight` | 0, 0 | People can't make it smaller than this |
-| `resizable` | `true` | Whether people can change the size |
-| `maximized` | `false` | Start as large as the screen |
-| `fullscreen` | `false` | Start over the whole screen. People can leave it |
-| `kiosk` | `false` | Stay over the whole screen, for a till or an information screen. Alt+F4, or Cmd+Q on a Mac, still quits |
-| `alwaysOnTop` | `false` | Stay above other programs |
-| `frame` | `true` | Whether there is a title bar. Without one, give a part of the page the CSS `app-region: drag`, or the window can't be moved |
-| `menu` | `true` | The View and Window menus, with reload and zoom. On Windows and Linux they show after a press on Alt |
-| `backgroundColor` | white | Color before the page shows, and behind pages that have none of their own. Such as `#1a2b3c` |
-| `devTools` | `false` | Allow the developer tools. Leave it off for clients |
-| `version` | the newest | Which Electron. `--electron-version` does the same |
+Running a newer version updates the app. `app --remove` takes it away and keeps its data. `run` starts it without making an app.
 
-The icon is for the window, the taskbar and the Dock, and for the `.app` on a Mac. On Windows and Linux, the packed file itself keeps the plain icon of its system. Pages never get access to Node or to files through Electron, and no setting changes that.
+### Electron, or not?
 
-#### A .app for Macs
+You rarely need it. `webview` uses the web view that the system already has and adds about 1 MB. Electron adds 115 to 150 MB. Choose it if the app has to look the same everywhere, or if people can't stay signed in: the web view of a Mac ignores cookies marked `Secure`, because the app has no HTTPS.
 
-If the app has a window, Macs get it as a `.app` in a zip, such as `acme-shop-1_4_0-darwin-arm64.zip`. People open the zip, drag the app to Applications and double-click it. No Terminal opens. shipcase can make it on any system.
+### Warnings from macOS and Windows
 
-```json
-{
-  "window": "webview",
-  "mac": {
-    "title": "Acme Shop",
-    "icon": "public/icon.png",
-    "id": "com.example.acme-shop"
-  }
-}
-```
+**macOS** blocks apps without an Apple Developer ID **if they came through a browser**, a chat app or AirDrop. That is also true for a program that makes the app itself. You can:
 
-| Setting | Normally | What it does |
-|---|---|---|
-| `title` | `electron.title`, or the app's name | The name in the Finder, the Dock and the menu |
-| `icon` | `electron.icon`, or a plain one | A square PNG file in the project, at least 256 by 256 pixels |
-| `id` | `shipcase.` and the app's name | What macOS knows the app by. Choose it before the first release and keep it, because the web view keeps what people saved, such as being signed in, by it |
-| `app` | `true` | `false` makes a plain program like on other systems, which opens Terminal too. `--mac-app=false` does the same |
+- have people download it with `curl`, or with Homebrew from a tap of your own. macOS doesn't block what `curl` gets:
+  ```bash
+  curl -fLo my-shop https://example.com/my-shop && chmod +x my-shop && ./my-shop
+  ```
+- have them allow it once, in **System Settings, Privacy & Security, Open Anyway**
+- [sign it](docs/configuration.md#sign-for-macs), which needs a paid Apple Developer account
 
-- **Intel and Apple's own processors** each need their own zip. `--target mac` makes both.
-- **If something goes wrong**, the app shows a message. What it prints goes in `logs/app.log`, in the app's folder in `~/Library/Application Support`.
-- **The commands** work with the program inside: `"Acme Shop.app/Contents/MacOS/acme-shop" info`.
-- **Without a window** there is no `.app`, because nothing would show that it runs. Use `install` for that.
+**Windows** SmartScreen warns about programs without a signature: **More info, Run anyway**. Some antivirus programs distrust any program that unpacks another. A code signing certificate helps with both, and you can sign a packed program like any other.
 
-### Packages with compiled code
+## On a server
 
-`sharp`, `@libsql/client` and others have a part for each system. When you pack for another one, shipcase gets that part from npm. If a package can't be had that way, such as `better-sqlite3`, shipcase stops and tells you: pack on that system instead.
-
-### Bytecode
-
-Bytecode only works with the exact Node that made it, so `--bytecode` always includes Node, and each system has to be packed on its own kind. GitHub Actions can do that:
-
-```yaml
-jobs:
-  pack:
-    strategy:
-      matrix:
-        include:
-          - { os: ubuntu-latest, target: linux-x64 }
-          - { os: windows-latest, target: windows-x64 }
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with: { node-version: 24 }
-      - run: pnpm install --frozen-lockfile
-      - name: Install shipcase
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.SHIPCASE_TOKEN }} # can read the contents of shipcase-go
-        run: |
-          file=shipcase-linux-amd64
-          if [ "$RUNNER_OS" = Windows ]; then file=shipcase-windows-amd64.exe; fi
-          gh release download -R MayR-Labs/shipcase-go -p "$file" -O "$RUNNER_TEMP/shipcase.exe"
-          chmod +x "$RUNNER_TEMP/shipcase.exe"
-      - shell: bash
-        run: '"$RUNNER_TEMP/shipcase.exe" --target ${{ matrix.target }} --bytecode'
-      - uses: actions/upload-artifact@v7
-        with: { name: "${{ matrix.target }}", path: shipcase/builds/*/* }
-```
-
-## On the client's computer
+The same file can run as a service, which starts with the computer and again after a crash:
 
 ```bash
-./acme-shop-1_4_0-linux-x64                    # run it here, until Ctrl+C
-sudo ./acme-shop-1_4_0-linux-x64 install       # run it always, as a service
+sudo ./my-shop-1_0_0-linux-x64 install
 ```
 
-`install` copies the program to a fixed place, starts it, and starts it again after a crash or a restart of the computer. On Linux and on Macs with `sudo`, it runs as the account that used `sudo`, not as root. On a Mac without `sudo` it runs while that person is signed in. On Windows, use a terminal opened with **Run as administrator**.
+**[How to deploy a packed app](docs/DEPLOYMENT.md)** covers servers, HTTPS, updates, backups and office networks. Linux needs glibc 2.28 or newer, so Alpine doesn't work.
 
-**To update**, run `install` with the new version. Settings and data stay.
+## What it doesn't do
 
-| Command | |
-|---|---|
-| `status`, `start`, `stop`, `restart` | control the service |
-| `uninstall` | remove the service. The data stays |
-| `info` | the version, and where things are kept |
-| `help` | all options |
+- **It doesn't hide your code.** The server code is JavaScript in a folder on their computer. `--bytecode` makes that of Next.js harder to read, not impossible.
+- **It doesn't keep secrets.** Shipcase never packs `.env` files, and warns if it finds their values in the build. Keep your own API keys on a server of yours.
+- **It doesn't update itself.** Node.js and Electron are inside, so build again now and then to get their security fixes.
+- **It isn't closed to the computer it is on.** The app answers on a local port, which other programs there can reach.
 
-**Settings** go in a `.env` file that `info` shows the place of. `install --env-file client.env` adds the lines of a file to it, and `install --port 80` changes the port. `${SHIPCASE_DATA}` in a value means the data folder. Restart after a change.
+## How it works
 
-**Other computers can't open the app at first.** It listens on this computer only. For a server without nginx or Caddy in front of it, or an office network, add `--host 0.0.0.0`.
-
-| | Files are in |
-|---|---|
-| Linux, with `sudo` | `/var/lib/<name>`, and the program in `/usr/local/bin` |
-| Linux | `~/.local/share/<name>` |
-| Mac, with `sudo` | `/Library/Application Support/<name>`, and the program in `/usr/local/bin` |
-| Mac | `~/Library/Application Support/<name>` |
-| Windows | `%LocalAppData%\<name>` |
-
-With `sudo` and without it are two separate places, so use the same one every time.
-
-Linux needs glibc 2.28 or newer: Ubuntu 20.04, Debian 10, RHEL 8 and later. Alpine doesn't work.
-
-### Macs, without an Apple Developer ID
-
-shipcase signs Mac programs "ad hoc". That is free, and Apple's own processors need it, but it doesn't tell macOS who made the program. So macOS stops it if it came through a browser, a chat app or AirDrop. No tool can change that without a Developer ID. Either:
-
-- Download it with `curl`, which macOS doesn't mark: `curl -fLo shop https://… && chmod +x shop && ./shop`
-- Or remove the mark: `xattr -d com.apple.quarantine ./shop`
-- For a `.app`, use `xattr -dr com.apple.quarantine "/Applications/Acme Shop.app"`
-- Or open it once, then allow it in **System Settings, Privacy & Security, Open Anyway**
-
-### Windows
-
-SmartScreen warns about programs without a signature: **More info, Run anyway**. Some antivirus programs are suspicious of any program that unpacks another one. A code signing certificate fixes both, and a packed program can be signed like any other.
+A packed app is a small Go program with a compressed archive behind it. The first time it runs, it unpacks the archive in the person's own folder, starts Node.js on your server, and opens a window. Browser-only apps are served by the program itself.
 
 ## Work on it
 
-```bash
-go generate ./internal/stubs     # the launchers and windows for apps. Again after a change to them
-go test ./...
-go build -o shipcase ./cmd/shipcase
+You need Go 1.26, and Node.js with pnpm for the samples.
 
-cd testdata/sample && pnpm install && cd ../..
-./shipcase testdata/sample --bytecode --yes --out ../../bin
+```bash
+go generate ./internal/stubs     # the programs in front of packed apps. Again after a change to them
+go test ./...
+go build -o bin/shipcase ./cmd/shipcase
+
+(cd testdata/sample && pnpm install)
+bin/shipcase build testdata/sample --yes --out ../../bin
 scripts/try.sh bin/shipcase-sample-1_2_3-darwin-x64
 ```
 
-**Try on every system**, in GitHub Actions, packs the sample app and runs it on Linux, Windows and both kinds of Mac, also as a service and in both kinds of window. Run it before you trust a change to the launcher.
-
-To make a release, push a tag. It runs that first, and then puts the files on a private release:
-
-```bash
-git tag v1.2.3 && git push origin v1.2.3
-```
-
-A packed app is a small Go program (the launcher) with a compressed archive behind it. The first time it runs, it unpacks the archive, then starts Node on it. shipcase carries the launcher for every system, so packing needs no Go.
-
 | Folder | What it does |
 |---|---|
-| `internal/cli` | the `shipcase` command |
-| `internal/config` | `shipcase.json` |
-| `internal/nextjs` | builds the app and chooses its files |
-| `internal/native` | compiled code for other systems |
-| `internal/noderuntime` | downloads Node |
-| `internal/electron` | downloads Electron, and the script that runs in it |
-| `internal/bytecode` | compiles the server code |
-| `internal/files`, `internal/bundle` | the archive, the packed program, and signing for Macs |
-| `internal/macapp` | the `.app` for Macs, its icon and its zip |
-| `internal/launch`, `cmd/launcher` | the launcher: unpacking, settings, starting, the service |
-| `internal/support` | the script that runs inside Node before the app |
-| `internal/window`, `cmd/window` | the window with the web view of the system |
-| `internal/stubs` | the built launchers and windows |
-| `testdata/sample` | a Next.js app that uses a bit of everything |
+| `internal/cli` | the commands, the questions, packing and signing |
+| `internal/project` | what each framework needs. **Add a framework here** |
+| `internal/config` | `shipcase.json` and its schema |
+| `internal/bundle`, `internal/files` | the packed program and the archive in it |
+| `internal/launch`, `cmd/launcher` | the program in front of packed apps |
+| `internal/window`, `cmd/window`, `internal/electron` | the windows |
+| `internal/macapp`, `internal/icons` | the `.app` and the icons |
+| `internal/native`, `internal/noderuntime` | compiled packages and Node.js for other systems |
+
+The workflow **Try on every system** packs the samples and runs them on Linux, Windows and both kinds of Mac.
+
+## Licence
+
+[MIT](LICENSE)

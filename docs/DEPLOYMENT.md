@@ -7,7 +7,7 @@ A packed app is a web server in one file. It needs a computer that lets a progra
 | [A server of your own](#a-server-vps-or-dedicated) (VPS, dedicated, cloud machine) | `--target linux --include-node` | `sudo ./shop install`, with Caddy or nginx in front |
 | [An office network](#an-office-network) | the system of the computer that serves it, `--include-node` | `install --host 0.0.0.0` |
 | [One person's PC or Mac](#one-persons-computer) | their system, `--include-node --window webview` | they open it like any other program |
-| [Shared hosting](#shared-hosting) | nothing. shipcase doesn't fit | the hosting's own Node.js page |
+| [Shared hosting](#shared-hosting) | nothing. Shipcase doesn't fit | the hosting's own Node.js page |
 | Vercel, Netlify and the like | nothing | connect the repository. They build it themselves |
 
 The examples use an app named `shop`. Use the name of your own file.
@@ -32,7 +32,7 @@ You need Ubuntu 20.04, Debian 10, RHEL 8 or newer, and a domain name that points
 **1. Pack it on your computer.** Use `linux-arm64` if the server has an ARM processor. `uname -m` on the server says `aarch64` then, and otherwise `x86_64`.
 
 ```bash
-shipcase --target linux-x64 --include-node
+shipcase build --target linux-x64 --include-node
 ```
 
 **2. Copy it over.**
@@ -138,24 +138,23 @@ There is no HTTPS this way, so browsers turn off some things, such as the camera
 
 ## One person's computer
 
-Pack it with a [window of its own](../README.md#a-window-of-its-own), and they open it like any other program:
+Pack it with a [window of its own](configuration.md#window), and they open it like any other program:
 
 ```bash
-shipcase --target windows,mac --include-node --window webview
+shipcase build --target windows,mac --include-node --window webview
 ```
 
-On Windows they open the `.exe`. On a Mac they get a zip with a [`.app`](../README.md#a-app-for-macs), to drag to Applications.
+They run the program once. It adds the app to their computer, with an icon, and opens it. See [An app on their computer](../README.md#an-app-on-their-computer).
 
 Nothing else has to be installed. The app runs while its window is open, and closing it stops the app. The first time takes a little longer.
 
-macOS and Windows warn about programs from makers they don't know. [Macs](../README.md#macs-without-an-apple-developer-id) and [Windows](../README.md#windows) in the README say what to do.
+macOS and Windows warn about programs from makers they don't know. [Warnings from macOS and Windows](../README.md#warnings-from-macos-and-windows) says what to do.
 
 ## Shared hosting
 
 Packed apps rarely work here. Shared hosting stops programs that keep running, doesn't let them take a port, and gives them little memory.
 
-If the control panel has a page for Node.js apps (**Setup Node.js App** in cPanel), use that, without shipcase. The protection that shipcase gives is for computers of clients, and this one is yours.
-
+If the control panel has a page for Node.js apps (**Setup Node.js App** in cPanel), use that, without Shipcase. 
 1. Set `output: "standalone"` in `next.config.ts`, and build **on Linux x64**, such as in GitHub Actions, or packages like `sharp` are for the wrong system.
 2. Copy what Next.js leaves out:
 

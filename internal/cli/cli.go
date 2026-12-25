@@ -162,7 +162,13 @@ func folder(args []string) (string, error) {
 	return filepath.EvalSymlinks(dir)
 }
 
+// release is set when a release is built
+var release string
+
 func version() string {
+	if release != "" {
+		return release
+	}
 	i, ok := debug.ReadBuildInfo()
 	if !ok {
 		return "dev"

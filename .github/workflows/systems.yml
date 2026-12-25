@@ -1,5 +1,6 @@
-# Packs the sample app and runs it for real on every system, both packed on
-# another system and packed there with bytecode, as a service, and in a window.
+# Packs the sample apps and runs them for real on every system: packed on another
+# system and packed there with bytecode, as a service, in a window, and as an app
+# that the program makes itself.
 name: Try on every system
 on:
   workflow_dispatch:
@@ -26,11 +27,18 @@ jobs:
       - run: go generate ./internal/stubs && go build -o shipcase ./cmd/shipcase
       - run: pnpm install --frozen-lockfile
         working-directory: testdata/sample
-      - run: ./shipcase build testdata/sample --all-targets --window webview --out ../../bin
+      - run: pnpm install --frozen-lockfile
+        working-directory: testdata/react
+      - run: pnpm install --frozen-lockfile
+        working-directory: testdata/nuxt
+      - run: |
+          for app in sample react nuxt; do
+            ./shipcase build testdata/$app --all-targets --window webview --out ../../bin
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: packed
-          path: bin/shipcase-sample-*
+          path: bin/*-sample-*
           retention-days: 3
           compression-level: 0
 
@@ -68,6 +76,16 @@ jobs:
       - name: Open its window
         run: |
           ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} scripts/try.sh packed/shipcase-sample-1_2_3-${{ matrix.target }}* window ${{ runner.os == 'Windows' && 'Edg/' || 'AppleWebKit' }}
+      - name: Let the program make itself an app, and open that
+        run: |
+          ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} scripts/try.sh packed/shipcase-sample-1_2_3-${{ matrix.target }}* app ${{ runner.os == 'Windows' && 'Edg/' || 'AppleWebKit' }}
+      - name: Run the React and Nuxt apps
+        run: |
+          for app in react nuxt; do
+            file=$(echo packed/$app-sample-1_0_0-${{ matrix.target }}*)
+            chmod +x "$file"
+            scripts/try.sh "$file"
+          done
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -87,5 +105,5 @@ jobs:
           scripts/try.sh bin/shipcase-sample-1_2_3-${{ matrix.target }}${{ matrix.ext }}
       - name: Pack with Electron, and open that window
         run: |
-          ./shipcase${{ matrix.ext }} build testdata/sample --skip-build --window electron --name electron-sample --target ${{ matrix.target }} --out ../../bin
+          ./shipcase${{ matrix.ext }} build testdata/sample --skip-build --window electron --mac-output app --name electron-sample --target ${{ matrix.target }} --out ../../bin
           ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} scripts/try.sh bin/electron-sample-1_2_3-${{ matrix.target }}* window Electron/
