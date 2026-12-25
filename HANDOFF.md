@@ -2,7 +2,7 @@
 
 Where the work stands, for whoever goes on with it. Updated with every phase.
 
-**Now:** phase 6 of 7 is done. Shipcase packs Next.js, Nuxt and browser-only (Vite) apps for five systems. `shipcase build` asks what to make and can keep the answers in `shipcase.json`. The packed program can make itself an app on macOS, Windows and Linux, and open it.
+**Now:** the code for `v0.1.0` is finished, and its CHANGELOG section is written. The release follows once "Try on every system" passes, see below. Shipcase packs Next.js, Nuxt and browser-only (Vite) apps for five systems. `shipcase build` asks what to make and can keep the answers in `shipcase.json`. The packed program can make itself an app on macOS, Windows and Linux, and open it.
 
 | Phase | Status |
 |---|---|
@@ -12,7 +12,8 @@ Where the work stands, for whoever goes on with it. Updated with every phase.
 | 4. React and Nuxt | done |
 | 5. Signing and installers | done |
 | 6. README, CI and releases | done |
-| 7. Try on every system, then archive mlpack | next |
+| 7. Try on every system | in progress |
+| 8. Release `v0.1.0`, then archive mlpack | next |
 
 How to build and test it, and what is where, is in the [README](README.md#work-on-it).
 
@@ -21,13 +22,18 @@ How to build and test it, and what is where, is in the [README](README.md#work-o
 - Shipcase never imports mlpack. The code was copied once and lives here now.
 - The launchers in `internal/stubs/bin` are built, not committed. Run `go generate ./internal/stubs` after a change to `cmd/launcher`, `cmd/window` or what they use, or packed apps keep the old one. This is also why `go install` can't work.
 - A new framework is one file in `internal/project`, and a line in `Frameworks`. Take it out of `notYet` if it is there.
+- Browser-only apps get their file types from `internal/launch/static.go`, not from the system. Some Windows computers call scripts plain text, and then the page stays empty.
+- On Windows, a program that is still running keeps its file and folder in use. A launcher that has nothing more to do must end, never wait for Enter where nobody sees it.
+- Electron for Intel takes close to two minutes to open the first time on GitHub's Apple Silicon Macs, because it is translated first. On an Intel Mac it takes seconds.
 - `scripts/try.sh PROGRAM app BROWSER` tries what a person does: run the program, get the app, take it away.
 
 ## Not tried yet
 
 - Signing with a real Apple Developer ID, and notarizing. It works with the identity `-`, which is none.
 
-## Waiting for the owner
+## The first release
 
-- Making the GitHub repository public.
-- The first release: move "Unreleased" in the CHANGELOG to a version, then push a tag such as `v0.1.0`. **That publishes to Homebrew, Scoop and winget at once**, so make the repository public first.
+The owner agreed on 25 December 2026 to make the repository public and to release `v0.1.0`, once "Try on every system" passes.
+
+1. Make the repository public. The whole history was searched that day for passwords, keys and private data, and has none.
+2. Push the tag `v0.1.0`. The release first tries packed apps on every system again. Then it **publishes to Homebrew, Scoop and winget at once**. Their downloads only work when the repository is public, so that comes first.

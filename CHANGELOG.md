@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-25
+
 ### Added
 
 - `shipcase build` packs a web app into one program for macOS, Windows and Linux, and asks what you want.
