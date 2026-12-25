@@ -2,7 +2,7 @@
 
 Where the work stands, for whoever goes on with it. Updated with every phase.
 
-**Now:** the code for `v0.1.0` is finished, and its CHANGELOG section is written. "Try on every system" passes, so the release is next, see below. Shipcase packs Next.js, Nuxt and browser-only (Vite) apps for five systems. `shipcase build` asks what to make and can keep the answers in `shipcase.json`. The packed program can make itself an app on macOS, Windows and Linux, and open it.
+**Now:** `v0.1.0` is released, and the repository is public. Shipcase packs Next.js, Nuxt and browser-only (Vite) apps for five systems. `shipcase build` asks what to make and can keep the answers in `shipcase.json`. The packed program can make itself an app on macOS, Windows and Linux, and open it.
 
 | Phase | Status |
 |---|---|
@@ -13,7 +13,8 @@ Where the work stands, for whoever goes on with it. Updated with every phase.
 | 5. Signing and installers | done |
 | 6. README, CI and releases | done |
 | 7. Try on every system | done |
-| 8. Release `v0.1.0`, then archive mlpack | next |
+| 8. Release `v0.1.0` | done |
+| 9. Archive mlpack | next |
 
 How to build and test it, and what is where, is in the [README](README.md#work-on-it).
 
@@ -34,7 +35,9 @@ How to build and test it, and what is where, is in the [README](README.md#work-o
 
 ## The first release
 
-The owner agreed on 25 December 2026 to make the repository public and to release `v0.1.0`, once "Try on every system" passes.
+`v0.1.0` came out on 25 December 2026, on [GitHub](https://github.com/MayR-Labs/shipcase-go/releases/tag/v0.1.0), Homebrew and Scoop. The repository was made public first, after its history was searched for passwords and keys.
 
-1. Make the repository public. The whole history was searched that day for passwords, keys and private data, and has none.
-2. Push the tag `v0.1.0`. The release first tries packed apps on every system again. Then it **publishes to Homebrew, Scoop and winget at once**. Their downloads only work when the repository is public, so that comes first.
+Still open, for the owner:
+
+- winget: [the pull request](https://github.com/microsoft/winget-pkgs/pull/516955) waits for Microsoft's contributor agreement to be signed, and then for their review.
+- <https://opensource.mlabs.ng/packages/shipcase> does not exist yet. Homebrew, Scoop and winget name it as the homepage.
