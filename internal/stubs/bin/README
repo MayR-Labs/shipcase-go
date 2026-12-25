@@ -1,0 +1,3 @@
+The launchers for every target go here. They are built, not committed:
+
+    go generate ./internal/stubs

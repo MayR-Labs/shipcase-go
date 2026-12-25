@@ -1,0 +1,83 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "shipcase.json",
+  "description": "How shipcase packs this app. Everything is optional, and flags win.",
+  "type": "object",
+  "additionalProperties": false,
+  "definitions": {
+    "paths": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "not": { "pattern": "^(/|\\.\\.(/|$)|\\.$)" } }
+    }
+  },
+  "properties": {
+    "$schema": { "type": "string", "description": "Where this schema is, so that editors can help." },
+    "framework": { "type": "string", "enum": ["nextjs", "next"], "description": "What the app is made with." },
+    "name": { "type": "string", "pattern": "^([a-z0-9]([a-z0-9._-]*[a-z0-9])?)?$", "description": "Name of the program. Normally the one in package.json." },
+    "version": { "type": "string", "pattern": "^[^/\\\\: ]*$", "description": "Version of the app. Normally the one in package.json." },
+    "targets": {
+      "type": "array",
+      "description": "Systems to pack for. linux and windows mean x64, mac means both kinds, and all means every one.",
+      "items": {
+        "anyOf": [
+          { "enum": ["all", "linux", "linux-x64", "linux-arm64", "mac", "darwin-x64", "darwin-arm64", "windows", "windows-x64"] },
+          { "type": "string", "pattern": "^(linux|darwin|mac|macos|windows|win)(-(x64|amd64|x86_64|arm64|aarch64))?$" }
+        ]
+      }
+    },
+    "includeNode": { "type": "boolean", "default": false, "description": "Put Node inside, so that the client doesn't need it." },
+    "nodeVersion": { "type": "string", "description": "Which Node to include, such as 24 or 24.1.0. Normally the one on the computer that packs." },
+    "bytecode": { "type": "boolean", "default": false, "description": "Compile the server code, so that its source is not shipped. Includes Node, and each system has to be packed on its own kind." },
+    "buildCommand": { "type": "string", "description": "How to build the app. Normally the build script in package.json." },
+    "out": { "type": "string", "description": "Folder for the packed programs. Normally a new one in shipcase/builds." },
+    "host": { "type": "string", "default": "127.0.0.1", "description": "Where the app listens. 0.0.0.0 lets other computers open it." },
+    "port": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 3000 },
+    "open": { "type": "boolean", "default": false, "description": "Open the browser when the app starts." },
+    "window": {
+      "type": "string",
+      "enum": ["none", "webview", "electron"],
+      "default": "none",
+      "description": "Show the app in a window of its own: webview uses the web view of the system, and electron brings its own Chromium. none leaves it to the browser."
+    },
+    "electron": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How the window looks and works, if window is electron.",
+      "properties": {
+        "version": { "type": "string", "pattern": "^(v?\\d+\\.\\d+\\.\\d+[\\w.-]*)?$", "description": "Which Electron to use, such as 45.8.2. Normally the newest." },
+        "title": { "type": "string", "default": "", "description": "The name that people see, in the title bar, the menu and the Dock. Normally the name of the app, and the title of the page in the title bar." },
+        "icon": { "type": "string", "default": "", "pattern": "^$|\\.[pP][nN][gG]$", "description": "A square PNG file in the project, of 256 by 256 pixels or more. 1024 by 1024 is best." },
+        "width": { "type": "integer", "minimum": 100, "maximum": 10000, "default": 1280 },
+        "height": { "type": "integer", "minimum": 100, "maximum": 10000, "default": 800 },
+        "minWidth": { "type": "integer", "minimum": 0, "maximum": 10000, "default": 0, "description": "The window can't be made narrower than this." },
+        "minHeight": { "type": "integer", "minimum": 0, "maximum": 10000, "default": 0, "description": "The window can't be made lower than this." },
+        "resizable": { "type": "boolean", "default": true, "description": "Let people change the size of the window." },
+        "maximized": { "type": "boolean", "default": false, "description": "Start as large as the screen, with the title bar." },
+        "fullscreen": { "type": "boolean", "default": false, "description": "Start over the whole screen. People can leave it." },
+        "kiosk": { "type": "boolean", "default": false, "description": "Keep the app over the whole screen, for a till or an information screen. Quitting still works." },
+        "alwaysOnTop": { "type": "boolean", "default": false, "description": "Keep the window above those of other programs." },
+        "frame": { "type": "boolean", "default": true, "description": "Show the title bar and its buttons. Without it, the page has to have a part to drag, with the CSS app-region: drag." },
+        "menu": { "type": "boolean", "default": true, "description": "Have a menu with View and Window. On Windows and Linux it shows after a press on Alt." },
+        "backgroundColor": { "type": "string", "default": "", "pattern": "^(#[0-9a-fA-F]{6})?$", "description": "Color of the window before the page shows, and behind pages that have none of their own. Such as #1a2b3c." },
+        "devTools": { "type": "boolean", "default": false, "description": "Allow the developer tools of Chromium. Leave it off for clients." }
+      }
+    },
+    "mac": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The .app that Macs get, if the app has a window.",
+      "properties": {
+        "app": { "type": "boolean", "default": true, "description": "Make a .app in a zip, which opens without Terminal. Otherwise Macs get a plain program, like the other systems." },
+        "title": { "type": "string", "default": "", "pattern": "^([^/:\\\\. ]([^/:\\\\]*[^/:\\\\ ])?)?$", "description": "Name of the app in the Finder and the Dock. Normally electron.title, or else the name of the app." },
+        "icon": { "type": "string", "default": "", "pattern": "^$|\\.[pP][nN][gG]$", "description": "A square PNG file in the project, of 256 by 256 pixels or more. 1024 by 1024 is best. Normally electron.icon." },
+        "id": { "type": "string", "default": "", "pattern": "^([A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+)?$", "description": "What macOS knows the app by, such as com.example.shop. Keep the same one in every version. Normally shipcase. and the name of the app." }
+      }
+    },
+    "envFile": { "type": "string", "description": "A .env file with default settings. They are packed as plain text, so no secrets." },
+    "env": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Default settings. They are packed as plain text, so no secrets. ${SHIPCASE_DATA} is the folder that stays." },
+    "persist": { "$ref": "#/definitions/paths", "description": "Folders the app writes to. They are kept through updates, and start empty." },
+    "include": { "$ref": "#/definitions/paths", "description": "Files the app reads that Next.js did not notice, such as database migrations." },
+    "exclude": { "$ref": "#/definitions/paths", "description": "Files to leave out." },
+    "ignoreNative": { "type": "array", "items": { "type": "string" }, "description": "Packages with compiled code that the app doesn't need on the target." }
+  }
+}

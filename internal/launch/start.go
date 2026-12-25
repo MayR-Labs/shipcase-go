@@ -1,0 +1,229 @@
+package launch
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/MayR-Labs/shipcase-go/internal/bundle"
+	"github.com/MayR-Labs/shipcase-go/internal/semver"
+)
+
+// stopTime is how long the app gets to finish what it is doing
+const stopTime = 15 * time.Second
+
+// start runs the app until it stops or ctx ends
+func start(ctx context.Context, b *bundle.Bundle, o options, stdout, stderr io.Writer) error {
+	env, err := settings(b, o)
+	if err != nil {
+		return err
+	}
+	show := b.Window != "" && o.window && hasScreen()
+	var only *os.File
+	if show {
+		if only, err = onlyWindow(b.Name, o.home); err != nil {
+			return err
+		}
+		defer only.Close()
+		if o.port == 0 {
+			env["PORT"] = nearPort(env["HOSTNAME"], env["PORT"])
+		}
+	}
+	addr := net.JoinHostPort(env["HOSTNAME"], env["PORT"])
+	if l, err := net.Listen("tcp", addr); err != nil {
+		return fmt.Errorf("the app can't use %s: %w\nAnother program may be using it. Choose another port with --port", addr, err)
+	} else {
+		l.Close()
+	}
+
+	dir, held, err := unpack(b, o.home, stderr)
+	if err != nil {
+		return err
+	}
+	defer held.Close()
+	// On Windows a double click opens a black window too. It goes away once
+	// the app has its own, so what the app says goes in the log.
+	hide, console := show && doubleClicked(), stderr
+	if hide {
+		log, err := openLog(logFile(o.home))
+		if err != nil {
+			return err
+		}
+		stdout, stderr = log, log
+	}
+	app := filepath.Join(dir, bundle.AppDir)
+	server := filepath.Join(app, filepath.FromSlash(b.Server))
+	if err := os.MkdirAll(env["SHIPCASE_DATA"], 0o700); err != nil {
+		return err
+	}
+	if err := persist(filepath.Dir(server), env["SHIPCASE_DATA"], b.Persist); err != nil {
+		return err
+	}
+	node, err := findNode(b, dir)
+	if err != nil {
+		return err
+	}
+
+	cmd := exec.Command(node, "--require", filepath.Join(dir, filepath.FromSlash(bundle.Bootstrap)), server)
+	cmd.Dir = filepath.Dir(server)
+	cmd.Stdout, cmd.Stderr = stdout, stderr
+	cmd.Env = os.Environ()
+	for k, v := range env {
+		cmd.Env = append(cmd.Env, k+"="+v)
+	}
+	// The app stops when this closes, which also happens if we are killed.
+	// It works the same on every system, unlike signals.
+	stop, err := cmd.StdinPipe()
+	if err != nil {
+		return err
+	}
+	if hide {
+		noConsole(cmd)
+	}
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("the app could not be started: %w", err)
+	}
+	ended := make(chan error, 1)
+	go func() { ended <- cmd.Wait() }()
+
+	ready := make(chan struct{})
+	waiting, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go func() {
+		if waitFor(waiting, addr) {
+			close(ready)
+		}
+	}()
+	url := pageURL(env["HOSTNAME"], env["PORT"])
+	var win *view
+	var closed <-chan error // stays nil without a window
+	var settled <-chan time.Time
+	browse := func(why error) {
+		fmt.Fprintln(console, noWindow(why, url))
+		openBrowser(url)
+		if o.shown != nil {
+			o.shown(false)
+		}
+	}
+	for {
+		select {
+		case <-ready:
+			ready = nil
+			if show {
+				if win, err = openWindow(b, o.home, dir, url, stderr); err != nil {
+					browse(err)
+				} else {
+					closed = win.closed
+					only.WriteString(win.cmd.Path)
+					if hide {
+						settled = time.After(3 * time.Second)
+					}
+					if o.shown != nil {
+						o.shown(true)
+					}
+				}
+			} else if o.open {
+				openBrowser(url)
+			}
+			go removeOld(o.home, dir)
+		case <-settled: // without a window, the console is the way to stop the app
+			hideConsole()
+		case err := <-closed:
+			closed, settled = nil, nil
+			if err == nil { // closing the window ends the app
+				ctx, cancel = context.WithCancel(ctx)
+				cancel()
+				continue
+			}
+			browse(err)
+		case err := <-ended:
+			win.close()
+			if err == nil {
+				return errors.New("the app stopped by itself")
+			}
+			return fmt.Errorf("the app stopped: %w", err)
+		case <-ctx.Done():
+			win.close()
+			stop.Close()
+			select {
+			case <-ended:
+			case <-time.After(stopTime):
+				cmd.Process.Kill()
+				<-ended
+			}
+			return nil
+		}
+	}
+}
+
+// waitFor tells whether something answers at addr before ctx ends
+func waitFor(ctx context.Context, addr string) bool {
+	host, port, _ := net.SplitHostPort(addr)
+	if ip := net.ParseIP(host); ip != nil && ip.IsUnspecified() {
+		host = "localhost"
+	}
+	for ctx.Err() == nil {
+		if c, err := net.DialTimeout("tcp", net.JoinHostPort(host, port), time.Second); err == nil {
+			c.Close()
+			return true
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return false
+}
+
+func pageURL(host, port string) string {
+	if ip := net.ParseIP(host); ip != nil && (ip.IsUnspecified() || ip.IsLoopback()) {
+		host = "localhost"
+	}
+	return "http://" + net.JoinHostPort(host, port)
+}
+
+func openBrowser(url string) {
+	switch runtime.GOOS {
+	case "darwin":
+		exec.Command("open", url).Run()
+	case "windows":
+		exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Run()
+	default:
+		exec.Command("xdg-open", url).Run()
+	}
+}
+
+// findNode returns the Node in the app, or the one on this computer
+func findNode(b *bundle.Bundle, dir string) (string, error) {
+	if b.Node != "" {
+		name := "node"
+		if runtime.GOOS == "windows" {
+			name += ".exe"
+		}
+		return filepath.Join(dir, bundle.NodeDir, name), nil
+	}
+	path, err := exec.LookPath("node")
+	if err != nil && runtime.GOOS == "darwin" { // the Finder gives apps a short PATH
+		for _, dir := range []string{"/usr/local/bin", "/opt/homebrew/bin"} {
+			if path, err = exec.LookPath(dir + "/node"); err == nil {
+				break
+			}
+		}
+	}
+	if err != nil {
+		return "", fmt.Errorf("%s needs Node.js %s or newer. Get it from https://nodejs.org", b.Name, b.NodeMin)
+	}
+	out, err := exec.Command(path, "--version").Output()
+	if err != nil {
+		return "", fmt.Errorf("%s did not run: %w", path, err)
+	}
+	if have := strings.TrimSpace(string(out)); semver.Older(have, b.NodeMin) {
+		return "", fmt.Errorf("%s needs Node.js %s or newer, and this computer has %s. Get it from https://nodejs.org", b.Name, b.NodeMin, have)
+	}
+	return path, nil
+}

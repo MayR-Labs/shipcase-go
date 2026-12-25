@@ -1,0 +1,14 @@
+/shipcase
+/bin/
+/internal/stubs/bin/*
+!/internal/stubs/bin/README
+*.test
+*.out
+coverage.*
+node_modules/
+.DS_Store
+.idea/
+.vscode/
+
+# Session logs, kept on this computer only
+.mlabs/

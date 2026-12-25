@@ -1,0 +1,14 @@
+{
+  "name": "shipcase-sample",
+  "version": "1.2.3",
+  "private": true,
+  "scripts": { "build": "next build" },
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "sharp": "^0.35.5"
+  },
+  "devDependencies": { "@types/node": "^24", "@types/react": "^19", "typescript": "^5" }
+}

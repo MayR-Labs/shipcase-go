@@ -1,0 +1,91 @@
+# Packs the sample app and runs it for real on every system, both packed on
+# another system and packed there with bytecode, as a service, and in a window.
+name: Try on every system
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: go generate ./internal/stubs && go build -o shipcase ./cmd/shipcase
+      - run: pnpm install --frozen-lockfile
+        working-directory: testdata/sample
+      - run: ./shipcase testdata/sample --all-targets --window webview --out ../../bin
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packed
+          path: bin/shipcase-sample-*
+          retention-days: 3
+          compression-level: 0
+
+  try:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: linux-x64 }
+          - { os: ubuntu-24.04-arm, target: linux-arm64 }
+          - { os: macos-latest, target: darwin-arm64 }
+          - { os: macos-latest, target: darwin-x64 } # through Rosetta. GitHub has too few Intel Macs
+          - { os: windows-latest, target: windows-x64, ext: .exe }
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: packed
+          path: packed
+      - name: Run what was packed on another system, also as a service
+        run: |
+          app=$(echo packed/shipcase-sample-1_2_3-${{ matrix.target }}*)
+          chmod +x "$app"
+          scripts/try.sh "$app" service
+      - name: Get what a window needs
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq xvfb libwebkit2gtk-4.1-0
+      - name: Open its window
+        run: |
+          ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} scripts/try.sh packed/shipcase-sample-1_2_3-${{ matrix.target }}* window ${{ runner.os == 'Windows' && 'Edg/' || 'AppleWebKit' }}
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: go test ./...
+      - run: go generate ./internal/stubs && go build -o shipcase${{ matrix.ext }} ./cmd/shipcase
+      - run: pnpm install --frozen-lockfile
+        working-directory: testdata/sample
+      - name: Pack here with bytecode, and run that
+        run: |
+          ./shipcase${{ matrix.ext }} testdata/sample --bytecode --target ${{ matrix.target }} --out ../../bin
+          scripts/try.sh bin/shipcase-sample-1_2_3-${{ matrix.target }}${{ matrix.ext }}
+      - name: Pack with Electron, and open that window
+        run: |
+          ./shipcase${{ matrix.ext }} testdata/sample --skip-build --window electron --name electron-sample --target ${{ matrix.target }} --out ../../bin
+          ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} scripts/try.sh bin/electron-sample-1_2_3-${{ matrix.target }}* window Electron/

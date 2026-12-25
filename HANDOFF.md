@@ -1,0 +1,34 @@
+# Handoff
+
+Where the work stands, for whoever goes on with it. Updated with every phase.
+
+**Now:** phase 1 of 7 is done. Shipcase packs Next.js apps, with everything that mlpack could do.
+
+| Phase | Status |
+|---|---|
+| 1. Own repository, from mlpack's code | done |
+| 2. `shipcase build`, and the questions about the config file | next |
+| 3. A Mac program that makes and opens its own `.app` | |
+| 4. React and Nuxt | |
+| 5. Signing and installers | |
+| 6. README, CI and releases | |
+| 7. Try on every system, then archive mlpack | |
+
+## Work on it
+
+```bash
+go generate ./internal/stubs   # after any change to cmd/launcher, cmd/window or what they use
+go test ./...
+go build -o bin/shipcase ./cmd/shipcase
+(cd testdata/sample && pnpm install)
+```
+
+## Good to know
+
+- Shipcase never imports mlpack. The code was copied once and lives here now.
+- The launchers in `internal/stubs/bin` are built, not committed.
+- The README still describes the tool as mlpack was. It is rewritten in phase 6.
+
+## Waiting for the owner
+
+- Making the GitHub repository public.
