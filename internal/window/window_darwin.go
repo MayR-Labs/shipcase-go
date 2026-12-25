@@ -63,6 +63,7 @@ const (
 	cancel, allow, download = 0, 1, 2
 	linkClicked             = 0
 	okButton, firstButton   = 1, 1000
+	stopped, becameDownload = -999, 102 // errors of pages that did not fail
 )
 
 type mac struct {
@@ -240,6 +241,20 @@ func (m *mac) newDelegate() error {
 			job := send(view, "printOperationWithPrintInfo:", send(class("NSPrintInfo"), "sharedPrintInfo"))
 			send(send(job, "view"), "setFrame:", objc.Send[rect](view, sel("bounds")))
 			send(job, "runOperationModalForWindow:delegate:didRunSelector:contextInfo:", send(view, "window"), id(0), objc.SEL(0), uintptr(0))
+		}},
+
+		// Without this, a first page that doesn't load leaves the window empty
+		{Cmd: sel("webView:didFailProvisionalNavigation:withError:"), Fn: func(_ id, _ objc.SEL, view, _, err id) {
+			code := objc.Send[int](err, sel("code"))
+			shows := send(send(view, "backForwardList"), "currentItem") != 0
+			if shows || code == stopped || code == becameDownload {
+				return
+			}
+			url := send(send(err, "userInfo"), "objectForKey:", text("NSErrorFailingURLKey"))
+			if url == 0 {
+				url = link(m.URL)
+			}
+			send(view, "performSelector:withObject:afterDelay:", sel("loadRequest:"), send(class("NSURLRequest"), "requestWithURL:", url), 1.0)
 		}},
 
 		// Links to other programs, and downloads
