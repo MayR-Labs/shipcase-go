@@ -42,6 +42,17 @@ func serveStatic(dir, fallback, addr string) (*running, error) {
 	return r, nil
 }
 
+// types has the kinds of files that browsers are strict about. Go asks the
+// system for them, and on some Windows computers scripts are plain text, which
+// browsers refuse to run.
+var types = map[string]string{
+	".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
+	".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".wasm": "application/wasm",
+	".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml",
+	".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
+	".avif": "image/avif", ".ico": "image/x-icon", ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf",
+}
+
 type static struct {
 	root     *os.Root
 	fallback string
@@ -85,6 +96,9 @@ func (s static) send(w http.ResponseWriter, r *http.Request, name string, status
 	}
 	if path.Ext(name) == ".html" {
 		w.Header().Set("Cache-Control", "no-cache") // it names the files of this version
+	}
+	if t := types[strings.ToLower(path.Ext(name))]; t != "" {
+		w.Header().Set("Content-Type", t)
 	}
 	if status != http.StatusOK {
 		w = &withStatus{w, status}

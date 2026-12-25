@@ -120,7 +120,7 @@ if [ "${2:-}" = app ]; then
 	has "its window" "$seen" "$3"
 	! "$app" app --remove 2>/dev/null || fail "it was taken away while it was open"
 	has "the same version only opens" "$("$app")" "Opening"
-	if command -v powershell >/dev/null; then
+	if [ "${OS:-}" = Windows_NT ]; then
 		# The second one has to leave by itself, or its file stays in use
 		sleep 5
 		name=$("$app" info | sed -n 's/^name *//p')

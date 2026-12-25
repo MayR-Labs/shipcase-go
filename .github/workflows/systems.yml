@@ -68,20 +68,24 @@ jobs:
       - name: Get what a window needs
         if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -yq xvfb libwebkit2gtk-4.1-0
-      # First, because the service leaves data where the app wants its own
+      # First, because the service leaves data where the app wants its own. The steps
+      # after it run even when one fails, so that one run shows everything.
       - name: Let the program make itself an app, and open that
         run: |
           chmod +x packed/shipcase-sample-*
           ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} scripts/try.sh packed/shipcase-sample-1_2_3-${{ matrix.target }}* app ${{ runner.os == 'Windows' && 'Edg/' || 'AppleWebKit' }}
       - name: Run what was packed on another system, also as a service
+        if: ${{ !cancelled() }}
         run: |
           app=$(echo packed/shipcase-sample-1_2_3-${{ matrix.target }}*)
           chmod +x "$app"
           scripts/try.sh "$app" service
       - name: Open its window
+        if: ${{ !cancelled() }}
         run: |
           ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} scripts/try.sh packed/shipcase-sample-1_2_3-${{ matrix.target }}* window ${{ runner.os == 'Windows' && 'Edg/' || 'AppleWebKit' }}
       - name: Run the React and Nuxt apps
+        if: ${{ !cancelled() }}
         run: |
           for app in react nuxt; do
             file=$(echo packed/$app-sample-1_0_0-${{ matrix.target }}*)
@@ -89,23 +93,31 @@ jobs:
             scripts/try.sh "$file"
           done
       - uses: actions/setup-go@v7
+        if: ${{ !cancelled() }}
         with:
           go-version-file: go.mod
       - uses: pnpm/action-setup@v6
+        if: ${{ !cancelled() }}
         with:
           version: 12
       - uses: actions/setup-node@v7
+        if: ${{ !cancelled() }}
         with:
           node-version: 24
       - run: go test ./...
+        if: ${{ !cancelled() }}
       - run: go generate ./internal/stubs && go build -o shipcase${{ matrix.ext }} ./cmd/shipcase
+        if: ${{ !cancelled() }}
       - run: pnpm install --frozen-lockfile
+        if: ${{ !cancelled() }}
         working-directory: testdata/sample
       - name: Pack here with bytecode, and run that
+        if: ${{ !cancelled() }}
         run: |
           ./shipcase${{ matrix.ext }} build testdata/sample --bytecode --target ${{ matrix.target }} --out ../../bin
           scripts/try.sh bin/shipcase-sample-1_2_3-${{ matrix.target }}${{ matrix.ext }}
       - name: Pack with Electron, and open that window
+        if: ${{ !cancelled() }}
         run: |
           ./shipcase${{ matrix.ext }} build testdata/sample --skip-build --window electron --mac-output app --name electron-sample --target ${{ matrix.target }} --out ../../bin
           ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} scripts/try.sh bin/electron-sample-1_2_3-${{ matrix.target }}* window Electron/

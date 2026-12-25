@@ -1,6 +1,7 @@
 package launch
 
 import (
+	"mime"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -37,6 +38,12 @@ func TestStatic(t *testing.T) {
 		if w.Code != c.status || !strings.Contains(w.Body.String(), c.body) {
 			t.Errorf("%s %s: %d %q", c.method, c.path, w.Code, w.Body)
 		}
+	}
+	mime.AddExtensionType(".js", "text/plain") // as some Windows computers say
+	js := httptest.NewRecorder()
+	static{root, ""}.ServeHTTP(js, httptest.NewRequest(http.MethodGet, "/a.js", nil))
+	if got := js.Header().Get("Content-Type"); got != "text/javascript; charset=utf-8" {
+		t.Errorf("a script is %q", got)
 	}
 	w, r := httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/nothing", nil)
 	r.Header.Set("Range", "bytes=0-1")
