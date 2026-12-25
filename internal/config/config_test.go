@@ -50,6 +50,11 @@ func TestSchema(t *testing.T) {
 	if got := schema.Properties["mac"].Properties["output"].Enum; !slices.Equal(got, MacOutputs) {
 		t.Errorf("the schema has %v for mac.output", got)
 	}
+	for _, system := range []string{"windows", "linux"} {
+		if got := schema.Properties[system].Properties["output"].Enum; !slices.Equal(got, Outputs) {
+			t.Errorf("the schema has %v for %s.output", got, system)
+		}
+	}
 	if !slices.Equal(schema.Properties["window"].Enum, Windows) {
 		t.Errorf("the schema has %v for window", schema.Properties["window"].Enum)
 	}
@@ -114,13 +119,14 @@ func TestElectron(t *testing.T) {
 		}
 	}
 	for text, wrong := range map[string]string{
-		`{"title":"a/b"}`:          "title",
-		`{"title":".hidden"}`:      "title",
-		`{"title":"what?"}`:        "title",
-		`{"mac":{"id":"shop"}}`:    "com.example.shop",
-		`{"mac":{"output":"dmg"}}`: "mac.output",
-		`{"icon":"/tmp/icon.png"}`: "inside the project",
-		`{"icon":"icon.ico"}`:      "PNG",
+		`{"title":"a/b"}`:            "title",
+		`{"title":".hidden"}`:        "title",
+		`{"title":"what?"}`:          "title",
+		`{"mac":{"id":"shop"}}`:      "com.example.shop",
+		`{"mac":{"output":"dmg"}}`:   "mac.output",
+		`{"icon":"/tmp/icon.png"}`:   "inside the project",
+		`{"linux":{"output":"app"}}`: "linux.output",
+		`{"icon":"icon.ico"}`:        "PNG",
 	} {
 		if _, err := read(text); err == nil || !strings.Contains(err.Error(), wrong) {
 			t.Errorf("%s: %v", text, err)

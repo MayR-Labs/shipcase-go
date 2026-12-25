@@ -17,11 +17,12 @@ import (
 
 // questions are the options that nobody chose yet, with the usual answers
 type questions struct {
-	askTargets, askNode, askBytecode, askWindow, askMac bool
+	askTargets, askNode, askBytecode, askWindow, askMac, askWindows, askLinux bool
 
 	targets        []target.Target
 	node, bytecode bool
 	window, mac    string
+	windows, linux string
 }
 
 func (q *questions) has(system string) bool {
@@ -34,8 +35,8 @@ func (q *questions) canBytecode() bool {
 	return q.node && len(q.targets) > 0 && !slices.ContainsFunc(q.targets, func(t target.Target) bool { return !t.RunsOn(target.Host()) })
 }
 
-// canMac tells whether there is a choice in what Macs get
-func (q *questions) canMac() bool { return q.window != config.NoWindow && q.has("darwin") }
+// can tells whether there is a choice in what a system gets
+func (q *questions) can(system string) bool { return q.window != config.NoWindow && q.has(system) }
 
 // about says what was found in the folder, and which questions that answers
 func (p *packer) about(app *project.Project) {
@@ -66,7 +67,7 @@ func (p *packer) decide(app *project.Project) ([]target.Target, error) {
 		again = n == 1
 	}
 	if again {
-		for _, option := range []string{"targets", "includeNode", "bytecode", "window", "mac.output"} {
+		for _, option := range []string{"targets", "includeNode", "bytecode", "window", "mac.output", "windows.output", "linux.output"} {
 			delete(p.Set, option)
 		}
 	}
@@ -104,6 +105,7 @@ func (p *packer) decide(app *project.Project) ([]target.Target, error) {
 	if p.found { // other flags were for this time only
 		c = *p.base
 		c.IncludeNode, c.Bytecode, c.Window, c.Mac.Output = p.IncludeNode, p.Bytecode, p.Window, p.Mac.Output
+		c.Windows, c.Linux = p.Windows, p.Linux
 	}
 	if err := p.save(&c, targets, p.found); err != nil {
 		return nil, err
@@ -127,8 +129,13 @@ func (p *packer) summary() string {
 		"  Bytecode      " + yes[p.Bytecode],
 		"  Window        " + map[string]string{config.NoWindow: "none, people use their browser", config.WebView: "its own, with the system's web view", config.Electron: "its own, with Electron"}[p.Window],
 	}
-	if (&questions{targets: targets, window: p.Window}).canMac() {
-		lines = append(lines, "  On a Mac      "+macLabels[p.Mac.Output])
+	q := &questions{targets: targets, window: p.Window}
+	for _, s := range []struct{ os, title, label string }{
+		{"darwin", "On a Mac    ", macLabels[p.Mac.Output]}, {"windows", "On Windows  ", windowsLabels[p.Windows.Output]}, {"linux", "On Linux    ", linuxLabels[p.Linux.Output]},
+	} {
+		if q.can(s.os) {
+			lines = append(lines, "  "+s.title+"  "+s.label)
+		}
 	}
 	return strings.Join(lines, "\n")
 }
@@ -136,6 +143,16 @@ func (p *packer) summary() string {
 var macLabels = map[string]string{
 	config.Installer:  "Native macOS application (.app), made on their Mac by one program",
 	config.AppZip:     "Native macOS application (.app), ready made in a zip",
+	config.Executable: "Standalone executable",
+}
+
+var windowsLabels = map[string]string{
+	config.Installer:  "An app in the Start menu, added by one program",
+	config.Executable: "Standalone executable (.exe)",
+}
+
+var linuxLabels = map[string]string{
+	config.Installer:  "An app in the applications menu, added by one program",
 	config.Executable: "Standalone executable",
 }
 
@@ -156,13 +173,13 @@ func (p *packer) choose() ([]target.Target, error) {
 		p.IncludeNode, p.Set["includeNode"] = true, true
 	}
 	q := &questions{
-		askTargets: !p.Set["targets"] || len(targets) == 0, askNode: !p.Set["includeNode"] && !p.noNode, askBytecode: !p.Set["bytecode"] && !p.noBytecode, askWindow: !p.Set["window"], askMac: !p.Set["mac.output"],
-		targets: targets, node: p.IncludeNode, bytecode: p.Bytecode, window: p.Window, mac: p.Mac.Output,
+		askTargets: !p.Set["targets"] || len(targets) == 0, askNode: !p.Set["includeNode"] && !p.noNode, askBytecode: !p.Set["bytecode"] && !p.noBytecode, askWindow: !p.Set["window"], askMac: !p.Set["mac.output"], askWindows: !p.Set["windows.output"], askLinux: !p.Set["linux.output"],
+		targets: targets, node: p.IncludeNode, bytecode: p.Bytecode, window: p.Window, mac: p.Mac.Output, windows: p.Windows.Output, linux: p.Linux.Output,
 	}
 	if len(targets) == 0 && slices.Contains(target.All, target.Host()) {
 		q.targets = []target.Target{target.Host()}
 	}
-	asks := q.askTargets || q.askNode || q.askWindow || q.askBytecode && q.canBytecode() || q.askMac && q.canMac()
+	asks := q.askTargets || q.askNode || q.askWindow || q.askBytecode && q.canBytecode() || q.askMac && q.can("darwin") || q.askWindows && q.can("windows") || q.askLinux && q.can("linux")
 	if p.ask != nil && asks {
 		q.node = q.node || q.askNode
 		if err := p.ask(q); err != nil {
@@ -174,6 +191,7 @@ func (p *packer) choose() ([]target.Target, error) {
 			}
 		}
 		p.IncludeNode, p.Bytecode, p.Window, p.Mac.Output = q.node, q.bytecode, q.window, q.mac
+		p.Windows.Output, p.Linux.Output = q.windows, q.linux
 		p.again = q.command(os.Args[1:])
 	}
 	if len(q.targets) == 0 {
@@ -212,8 +230,14 @@ func (q *questions) command(args []string) string {
 	if q.askWindow {
 		out = append(out, "--window "+q.window)
 	}
-	if q.askMac && q.canMac() {
+	if q.askMac && q.can("darwin") {
 		out = append(out, "--mac-output "+q.mac)
+	}
+	if q.askWindows && q.can("windows") {
+		out = append(out, "--windows-output "+q.windows)
+	}
+	if q.askLinux && q.can("linux") {
+		out = append(out, "--linux-output "+q.linux)
 	}
 	return strings.Join(append(out, "--yes"), " ")
 }
@@ -307,6 +331,10 @@ func askTerminal(q *questions) error {
 		return huh.NewGroup(many(title, options, archs[system])).
 			WithHideFunc(func() bool { return !q.askTargets || !slices.Contains(chosen, system) })
 	}
+	outputGroup := func(system, title string, ask bool, values []string, labels map[string]string, value *string) *huh.Group {
+		return huh.NewGroup(huh.NewSelect[string]().Title(title).Options(labelled(values, labels)...).Value(value)).
+			WithHideFunc(func() bool { settle(); return !ask || !q.can(system) })
+	}
 	err := show(
 		huh.NewGroup(many("Which platforms do you want to build for?", options, &chosen)).WithHide(!q.askTargets),
 		archGroup("darwin", "Which Macs?"),
@@ -331,11 +359,9 @@ func askTerminal(q *questions) error {
 			).
 			Value(&q.window)).
 			WithHide(!q.askWindow),
-		huh.NewGroup(huh.NewSelect[string]().
-			Title("What should Macs get?").
-			Options(labelled(config.MacOutputs, macLabels)...).
-			Value(&q.mac)).
-			WithHideFunc(func() bool { settle(); return !q.askMac || !q.canMac() }),
+		outputGroup("darwin", "What should Macs get?", q.askMac, config.MacOutputs, macLabels, &q.mac),
+		outputGroup("windows", "What should Windows computers get?", q.askWindows, config.Outputs, windowsLabels, &q.windows),
+		outputGroup("linux", "What should Linux computers get?", q.askLinux, config.Outputs, linuxLabels, &q.linux),
 	)
 	settle()
 	return err

@@ -19,6 +19,8 @@ func programIn(b *bundle.Bundle, at string) string {
 	return filepath.Join(at, "Contents", "MacOS", b.Name)
 }
 
+func place(_ *bundle.Bundle, at string) string { return filepath.Dir(at) }
+
 // appPath is where the app is, or will be: the Applications folder of the
 // person, which needs no password. They may have moved it to everyone's.
 func appPath(b *bundle.Bundle) (string, error) {

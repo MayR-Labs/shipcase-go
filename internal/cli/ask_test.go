@@ -37,7 +37,7 @@ func TestChoose(t *testing.T) {
 	}{
 		"nobody to ask":        {config.Config{Set: set()}, nil, result{host, false, false}, ""},
 		"enter on everything":  {config.Config{Set: set()}, keep, result{host, true, false}, ""},
-		"everything is chosen": {config.Config{Targets: []string{"linux"}, Set: set("targets", "includeNode", "bytecode", "window", "mac.output")}, func(*questions) error { return errors.New("asked") }, result{[]target.Target{{OS: "linux", Arch: "amd64"}}, false, false}, ""},
+		"everything is chosen": {config.Config{Targets: []string{"linux"}, Set: set("targets", "includeNode", "bytecode", "window", "mac.output", "windows.output", "linux.output")}, func(*questions) error { return errors.New("asked") }, result{[]target.Target{{OS: "linux", Arch: "amd64"}}, false, false}, ""},
 		"all, so no bytecode":  {config.Config{Targets: []string{"all"}, Set: set("targets")}, func(q *questions) error { q.bytecode = true; return nil }, result{target.All, true, false}, ""},
 		"no node, no bytecode": {config.Config{Set: set()}, func(q *questions) error { q.node = false; return nil }, result{host, false, false}, ""},
 		"bytecode brings node": {config.Config{Targets: []string{"all"}, Bytecode: true, Set: set("bytecode")}, nil, result{target.All, true, true}, ""},

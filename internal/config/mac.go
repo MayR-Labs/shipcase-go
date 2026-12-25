@@ -15,13 +15,33 @@ const (
 	Installer  = "installer"  // a program that makes itself an app when it is run
 )
 
-// MacOutputs are the choices for mac.output
-var MacOutputs = []string{Executable, AppZip, Installer}
+// Outputs are the choices for windows.output and linux.output, and MacOutputs
+// those for mac.output
+var (
+	Outputs    = []string{Executable, Installer}
+	MacOutputs = []string{Executable, AppZip, Installer}
+)
+
+// SystemOptions are for what computers with Windows or Linux get
+type SystemOptions struct {
+	Output string `json:"output"`
+}
+
+func newSystem() SystemOptions { return SystemOptions{Output: Installer} }
+
+func (s *SystemOptions) check(name string) error {
+	if !slices.Contains(Outputs, s.Output) {
+		return fmt.Errorf("%s.output can't be %q. Use one of: %s", name, s.Output, strings.Join(Outputs, ", "))
+	}
+	return nil
+}
 
 // MacOptions are for what Macs get
 type MacOptions struct {
-	Output string `json:"output"`
-	ID     string `json:"id"`
+	Output        string `json:"output"`
+	ID            string `json:"id"`
+	SignIdentity  string `json:"signIdentity,omitempty"`
+	NotaryProfile string `json:"notaryProfile,omitempty"`
 }
 
 func newMac() MacOptions { return MacOptions{Output: Installer} }

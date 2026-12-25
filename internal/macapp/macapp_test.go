@@ -3,6 +3,7 @@ package macapp
 import (
 	"archive/zip"
 	"bytes"
+	"github.com/MayR-Labs/shipcase-go/internal/icons"
 	"image"
 	"image/png"
 	"io"
@@ -28,7 +29,7 @@ func picture(t *testing.T, size int) string {
 }
 
 func TestApp(t *testing.T) {
-	icon, err := Icon(picture(t, 600))
+	icon, err := icons.For("darwin", picture(t, 600))
 	if err != nil {
 		t.Fatal(err)
 	}

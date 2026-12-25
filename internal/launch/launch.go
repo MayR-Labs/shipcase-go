@@ -25,7 +25,7 @@ type options struct {
 	home, host, envFile, user string
 	port                      int
 	open, service, window     bool
-	remove                    bool
+	remove, log               bool
 
 	shown func(window bool) // called when the app is there to use, in a window or the browser
 }
@@ -70,6 +70,7 @@ func run(args []string) error {
 	fs.StringVar(&o.user, "user", "", "")
 	fs.BoolVar(&o.service, "service", false, "")
 	fs.BoolVar(&o.remove, "remove", false, "")
+	fs.BoolVar(&o.log, "log", false, "") // used by the menus of Windows and Linux, where nobody sees what we say
 	switch err := fs.Parse(args); {
 	case errors.Is(err, flag.ErrHelp):
 		command = "help"
@@ -92,6 +93,18 @@ func run(args []string) error {
 		defer stop()
 		if inMacApp(exe) {
 			return runMacApp(ctx, b, o)
+		}
+		if o.log {
+			log, err := openLog(logFile(o.home))
+			if err != nil {
+				return err
+			}
+			err = start(ctx, b, o, log, log)
+			var open *openError
+			if err != nil && !errors.As(err, &open) {
+				fmt.Fprintln(log, err)
+			}
+			return err
 		}
 		return start(ctx, b, o, os.Stdout, os.Stderr)
 	case "app":

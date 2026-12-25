@@ -99,6 +99,8 @@ In a terminal it asks for what you leave out. If the project has a
 				{"window", "window", func() { o.Window = f.Window }},
 				{"electron-version", "electron", func() { o.Electron.Version = f.Electron.Version }},
 				{"mac-output", "mac.output", func() { o.Mac.Output = f.Mac.Output }},
+				{"windows-output", "windows.output", func() { o.Windows.Output = f.Windows.Output }},
+				{"linux-output", "linux.output", func() { o.Linux.Output = f.Linux.Output }},
 				{"title", "title", func() { o.Title = f.Title }},
 				{"icon", "icon", func() { o.Icon = f.Icon }},
 				{"env-file", "envFile", func() { o.EnvFile = f.EnvFile }},
@@ -130,6 +132,8 @@ In a terminal it asks for what you leave out. If the project has a
 	fs.StringVar(&f.Window, "window", config.NoWindow, "show the app in a window of its own: webview uses the web view of the system, electron brings its own Chromium, and none leaves it to the browser")
 	fs.StringVar(&f.Electron.Version, "electron-version", "", "version of Electron for --window electron, such as 45.8.2 (default the newest)")
 	fs.StringVar(&f.Mac.Output, "mac-output", config.Installer, "what Macs get, if the app has a window: installer is a program that makes the .app on their Mac and opens it, app is a ready .app in a zip, and executable a plain program")
+	fs.StringVar(&f.Windows.Output, "windows-output", config.Installer, "the same for Windows: installer adds the app to the Start menu, and executable only runs it")
+	fs.StringVar(&f.Linux.Output, "linux-output", config.Installer, "the same for Linux, with the applications menu")
 	fs.StringVar(&f.Title, "title", "", "the name that people see, such as \"Acme Shop\"")
 	fs.StringVar(&f.Icon, "icon", "", "a square PNG file in the project")
 	fs.StringVar(&f.Name, "name", "", "name of the program (default from package.json)")

@@ -9,11 +9,8 @@ import (
 	"crypto/sha256"
 	_ "embed"
 	"encoding/base64"
-	"encoding/binary"
 	"encoding/xml"
 	"fmt"
-	"image"
-	"image/png"
 	"io"
 	"maps"
 	"os"
@@ -23,7 +20,6 @@ import (
 	"time"
 
 	"github.com/MayR-Labs/shipcase-go/internal/bundle"
-	"golang.org/x/image/draw"
 )
 
 // App says what is in the folder, besides its program
@@ -119,37 +115,6 @@ func sealed(resources map[string][]byte) []byte {
 		fmt.Fprintf(&now, "\t\t%s\n\t\t<dict>\n\t\t\t<key>hash2</key>\n\t\t\t<data>%s</data>\n\t\t</dict>\n", at, base64.StdEncoding.EncodeToString(h2[:]))
 	}
 	return []byte(plistHead + "\t<key>files</key>\n\t<dict>\n" + old.String() + "\t</dict>\n\t<key>files2</key>\n\t<dict>\n" + now.String() + "\t</dict>\n" + rules)
-}
-
-// Icon makes a Mac icon of a PNG picture, in the sizes that it is large enough for
-func Icon(file string) ([]byte, error) {
-	f, err := os.Open(file)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	from, err := png.Decode(f)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", file, err)
-	}
-	var list []byte
-	for _, s := range []struct {
-		kind string
-		size int
-	}{{"ic07", 128}, {"ic08", 256}, {"ic09", 512}, {"ic10", 1024}} {
-		if s.size > from.Bounds().Dx() {
-			break
-		}
-		to := image.NewNRGBA(image.Rect(0, 0, s.size, s.size))
-		draw.CatmullRom.Scale(to, to.Bounds(), from, from.Bounds(), draw.Src, nil)
-		var b bytes.Buffer
-		if err := png.Encode(&b, to); err != nil {
-			return nil, err
-		}
-		list = binary.BigEndian.AppendUint32(append(list, s.kind...), uint32(8+b.Len()))
-		list = append(list, b.Bytes()...)
-	}
-	return append(binary.BigEndian.AppendUint32([]byte("icns"), uint32(8+len(list))), list...), nil
 }
 
 // Zip writes the app as a folder in a zip. The program is a file on disk that

@@ -57,6 +57,8 @@ type Config struct {
 	Window       string            `json:"window"`
 	Electron     ElectronOptions   `json:"electron,omitzero"`
 	Mac          MacOptions        `json:"mac,omitzero"`
+	Windows      SystemOptions     `json:"windows,omitzero"`
+	Linux        SystemOptions     `json:"linux,omitzero"`
 	EnvFile      string            `json:"envFile"`
 	Env          map[string]string `json:"env"`
 	Persist      []string          `json:"persist"`
@@ -71,7 +73,7 @@ type Config struct {
 
 // New returns the usual options
 func New() *Config {
-	return &Config{Set: map[string]bool{}, Host: "127.0.0.1", Port: 3000, Window: NoWindow, Electron: newElectron(), Mac: newMac()}
+	return &Config{Set: map[string]bool{}, Host: "127.0.0.1", Port: 3000, Window: NoWindow, Electron: newElectron(), Mac: newMac(), Windows: newSystem(), Linux: newSystem()}
 }
 
 // Write puts the options in the project's file. Those that few projects need
@@ -83,6 +85,11 @@ func Write(dir string, c *Config, replace bool) error {
 	}
 	if full.Window == NoWindow && full.Mac == newMac() {
 		full.Mac = MacOptions{}
+	}
+	for _, s := range []*SystemOptions{&full.Windows, &full.Linux} {
+		if full.Window == NoWindow && *s == newSystem() {
+			*s = SystemOptions{}
+		}
 	}
 	if full.Env == nil {
 		full.Env = map[string]string{}
@@ -130,7 +137,7 @@ func Read(dir string) (*Config, error) {
 	for k := range keys {
 		c.Set[k] = true
 	}
-	for _, section := range []string{"mac"} { // some of these can be asked about by themselves
+	for _, section := range []string{"mac", "windows", "linux"} { // some of these can be asked about by themselves
 		var inside map[string]json.RawMessage
 		if keys[section] != nil && json.Unmarshal(keys[section], &inside) == nil {
 			for k := range inside {
@@ -174,5 +181,5 @@ func (c *Config) Check() error {
 	if err := c.Electron.check(); err != nil {
 		return err
 	}
-	return c.Mac.check()
+	return errors.Join(c.Mac.check(), c.Windows.check("windows"), c.Linux.check("linux"))
 }

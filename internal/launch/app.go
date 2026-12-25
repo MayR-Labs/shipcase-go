@@ -50,7 +50,7 @@ func makeAndOpen(b *bundle.Bundle, exe, home string) error {
 	if err := makeApp(b, exe, at); err != nil {
 		return err
 	}
-	fmt.Printf("%s is in %s\nOpen it from there from now on. To take it away: %s app --remove\n", title(b), filepath.Dir(at), filepath.Base(exe))
+	fmt.Printf("%s is in %s\nOpen it from there from now on. To take it away: %s app --remove\n", title(b), place(b, at), filepath.Base(exe))
 	return openApp(b, at)
 }
 

@@ -74,6 +74,9 @@ func (p *packer) run(ctx context.Context) error {
 		return err
 	}
 	p.Env = env
+	if err := p.checkSigning(ctx, targets); err != nil {
+		return err
+	}
 	launchers := map[target.Target][]byte{}
 	for _, t := range targets {
 		if launchers[t], err = stubs.Launcher(t); err != nil {
@@ -418,8 +421,8 @@ func (p *packer) pack(ctx context.Context, t target.Target, launcher []byte, bui
 	defer os.Remove(part)
 	var seal *bundle.Seal
 	zipped := p.forMac(t) && p.Mac.Output == config.AppZip
-	if p.forMac(t) && !zipped {
-		m.Install = &bundle.Install{ID: p.mac.ID, Icon: p.mac.Icon}
+	if m.Install, err = p.installer(t); err != nil {
+		return "", err
 	}
 	if zipped {
 		_, seal = p.mac.Files()
@@ -427,14 +430,14 @@ func (p *packer) pack(ctx context.Context, t target.Target, launcher []byte, bui
 	if err := bundle.Write(part, launcher, m, payload, seal); err != nil {
 		return "", err
 	}
-	if zipped {
-		file += ".zip"
-		program := part
-		part = file + ".part"
-		defer os.Remove(part)
-		if err := p.zipMac(part, program); err != nil {
+	if t.OS == "darwin" {
+		if part, err = p.finishMac(ctx, part, zipped); err != nil {
 			return "", err
 		}
+		defer os.Remove(part)
+	}
+	if zipped {
+		file += ".zip"
 	}
 	info, err := os.Stat(part)
 	if err != nil {
