@@ -65,20 +65,22 @@ jobs:
         with:
           name: packed
           path: packed
+      - name: Get what a window needs
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq xvfb libwebkit2gtk-4.1-0
+      # First, because the service leaves data where the app wants its own
+      - name: Let the program make itself an app, and open that
+        run: |
+          chmod +x packed/shipcase-sample-*
+          ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} scripts/try.sh packed/shipcase-sample-1_2_3-${{ matrix.target }}* app ${{ runner.os == 'Windows' && 'Edg/' || 'AppleWebKit' }}
       - name: Run what was packed on another system, also as a service
         run: |
           app=$(echo packed/shipcase-sample-1_2_3-${{ matrix.target }}*)
           chmod +x "$app"
           scripts/try.sh "$app" service
-      - name: Get what a window needs
-        if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -yq xvfb libwebkit2gtk-4.1-0
       - name: Open its window
         run: |
           ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} scripts/try.sh packed/shipcase-sample-1_2_3-${{ matrix.target }}* window ${{ runner.os == 'Windows' && 'Edg/' || 'AppleWebKit' }}
-      - name: Let the program make itself an app, and open that
-        run: |
-          ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} scripts/try.sh packed/shipcase-sample-1_2_3-${{ matrix.target }}* app ${{ runner.os == 'Windows' && 'Edg/' || 'AppleWebKit' }}
       - name: Run the React and Nuxt apps
         run: |
           for app in react nuxt; do
