@@ -413,13 +413,17 @@ func (p *packer) pack(ctx context.Context, t target.Target, launcher []byte, bui
 	part := file + ".part"
 	defer os.Remove(part)
 	var seal *bundle.Seal
-	if p.forMac(t) {
+	zipped := p.forMac(t) && p.Mac.Output == config.AppZip
+	if p.forMac(t) && !zipped {
+		m.Install = &bundle.Install{ID: p.mac.ID, Icon: p.mac.Icon}
+	}
+	if zipped {
 		_, seal = p.mac.Files()
 	}
 	if err := bundle.Write(part, launcher, m, payload, seal); err != nil {
 		return "", err
 	}
-	if p.forMac(t) {
+	if zipped {
 		file += ".zip"
 		program := part
 		part = file + ".part"

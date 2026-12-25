@@ -127,7 +127,8 @@ func (p *packer) summary() string {
 }
 
 var macLabels = map[string]string{
-	config.AppZip:     "Native macOS application (.app), in a zip",
+	config.Installer:  "Native macOS application (.app), made on their Mac by one program",
+	config.AppZip:     "Native macOS application (.app), ready made in a zip",
 	config.Executable: "Standalone executable",
 }
 

@@ -12,10 +12,11 @@ import (
 const (
 	Executable = "executable" // a program that runs where it is
 	AppZip     = "app"        // a ready .app, in a zip
+	Installer  = "installer"  // a program that makes itself an app when it is run
 )
 
 // MacOutputs are the choices for mac.output
-var MacOutputs = []string{Executable, AppZip}
+var MacOutputs = []string{Executable, AppZip, Installer}
 
 // MacOptions are for what Macs get
 type MacOptions struct {
@@ -23,7 +24,7 @@ type MacOptions struct {
 	ID     string `json:"id"`
 }
 
-func newMac() MacOptions { return MacOptions{Output: AppZip} }
+func newMac() MacOptions { return MacOptions{Output: Installer} }
 
 var macID = regexp.MustCompile(`^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$`)
 

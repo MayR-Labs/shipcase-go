@@ -126,7 +126,7 @@ func TestElectron(t *testing.T) {
 			t.Errorf("%s: %v", text, err)
 		}
 	}
-	if c, err := read(`{"title":"Ada & Çö 2.0","mac":{"id":"com.example.shop"}}`); err != nil || c.Mac.Output != AppZip || !c.Set["mac.id"] || c.Set["mac.output"] {
+	if c, err := read(`{"title":"Ada & Çö 2.0","mac":{"id":"com.example.shop"}}`); err != nil || c.Mac.Output != Installer || !c.Set["mac.id"] || c.Set["mac.output"] {
 		t.Errorf("%+v, %v", c, err)
 	}
 	// A new file only has the section if it is of use

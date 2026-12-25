@@ -3,12 +3,16 @@
 #
 #   scripts/try.sh PROGRAM [service]
 #   scripts/try.sh PROGRAM window BROWSER
+#   scripts/try.sh PROGRAM app BROWSER
 #
 # With "service" it also installs it as a service, updates it and removes it.
 # That changes the computer, so it is meant for GitHub Actions.
 #
 # With "window" it only checks that the app opens in its own window, in a
 # browser that has the given text in its name.
+#
+# With "app" it runs the program like a person would, which makes it an app on
+# this computer and opens that. Then it takes the app away again, with its data.
 #
 # PROGRAM can also be the zip with a .app that Macs get. With "window" it is
 # opened like the Finder does.
@@ -78,6 +82,34 @@ check() {
 }
 
 "$app" version
+if [ "${2:-}" = app ]; then
+	url=http://127.0.0.1:3000 # what is packed, because nobody gives options
+	! curl -s "$url" >/dev/null || fail "something else is using port 3000"
+	settings=$("$app" info | sed -n 's/^settings *//p')
+	command -v cygpath >/dev/null && settings=$(cygpath "$settings")
+	home=$(dirname "$settings")
+	[ ! -e "$home" ] || fail "$home is there already"
+	log=$home/logs/app.log
+	has "makes the app" "$("$app")" "Making the app"
+	ready
+	for _ in $(seq 120); do
+		seen=$(curl -s "$url/api/seen")
+		case $seen in *Mozilla*) break ;; esac
+		sleep 0.5
+	done
+	has "its window" "$seen" "$3"
+	! "$app" app --remove 2>/dev/null || fail "it was taken away while it was open"
+	has "the same version only opens" "$("$app")" "Opening"
+	pid=$(sed -n 's/^pid *//p' <<<"$("$app" info)")
+	if command -v taskkill >/dev/null; then taskkill //PID "$pid" //T //F >/dev/null; else kill "$pid"; fi
+	pid=
+	for _ in $(seq 40); do curl -s "$url" >/dev/null || break; sleep 0.5; done
+	! curl -s "$url" >/dev/null || fail "the app still runs"
+	sleep 1
+	has "goes away" "$("$app" app --remove)" "Removed"
+	rm -rf "$home"
+	exit 0
+fi
 if [ "${2:-}" = window ]; then
 	if [ -n "$folder" ]; then
 		log=$home/logs/app.log

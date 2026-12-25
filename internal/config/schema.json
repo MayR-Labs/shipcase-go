@@ -69,9 +69,9 @@
       "properties": {
         "output": {
           "type": "string",
-          "enum": ["executable", "app"],
-          "default": "app",
-          "description": "If the app has a window, app is a .app in a zip. executable is a plain program, like on other systems."
+          "enum": ["executable", "app", "installer"],
+          "default": "installer",
+          "description": "If the app has a window, installer is one program that makes the .app on the Mac it is run on, and opens it. app is a ready .app in a zip. executable is a plain program."
         },
         "id": { "type": "string", "default": "", "pattern": "^([A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+)?$", "description": "What macOS knows the app by, such as com.example.shop. Keep the same one in every version. Normally shipcase. and the name of the app." }
       }

@@ -25,6 +25,7 @@ type options struct {
 	home, host, envFile, user string
 	port                      int
 	open, service, window     bool
+	remove                    bool
 
 	shown func(window bool) // called when the app is there to use, in a window or the browser
 }
@@ -52,7 +53,9 @@ func run(args []string) error {
 	defer b.Close()
 
 	command := "run"
-	if len(args) > 0 && args[0] != "" && args[0][0] != '-' {
+	if installs(b, exe, args) {
+		command = "app"
+	} else if len(args) > 0 && args[0] != "" && args[0][0] != '-' {
 		command, args = args[0], args[1:]
 	}
 	var o options
@@ -66,6 +69,7 @@ func run(args []string) error {
 	fs.BoolVar(&o.window, "window", true, "")
 	fs.StringVar(&o.user, "user", "", "")
 	fs.BoolVar(&o.service, "service", false, "")
+	fs.BoolVar(&o.remove, "remove", false, "")
 	switch err := fs.Parse(args); {
 	case errors.Is(err, flag.ErrHelp):
 		command = "help"
@@ -90,6 +94,11 @@ func run(args []string) error {
 			return runMacApp(ctx, b, o)
 		}
 		return start(ctx, b, o, os.Stdout, os.Stderr)
+	case "app":
+		if o.remove {
+			return removeApp(b, o.home)
+		}
+		return makeAndOpen(b, exe, o.home)
 	case "install", "uninstall", "start", "stop", "restart", "status":
 		o.open = false
 		return control(b, o, exe, command)
@@ -106,7 +115,12 @@ func run(args []string) error {
 }
 
 func help(b *bundle.Bundle, exe string, o options) {
-	window := ""
+	window, first := "", "  (none)            run the app here, until you press Ctrl+C\n"
+	if b.Install != nil {
+		first = "  (none), app       make " + title(b) + " an app on this computer, and open it\n" +
+			"  app --remove      take that app away. The data stays\n" +
+			"  run               run it here, until you press Ctrl+C\n"
+	}
 	if b.Window != "" {
 		window = "  --window=false    don't show the app's window. Open it in a browser yourself\n"
 	}
@@ -115,8 +129,7 @@ func help(b *bundle.Bundle, exe string, o options) {
 Usage: %s [command] [options]
 
 Commands
-  (none)            run the app here, until you press Ctrl+C
-  install           run it in the background and start it with this computer.
+%s  install           run it in the background and start it with this computer.
                     To update, do this with the new version
   uninstall         undo that. The data stays
   start, stop, restart, status
@@ -134,7 +147,7 @@ Options
 %s
 Settings are read from
   %s
-`, b.Name, b.Version, exe, b.Port, b.Host, window, filepath.Join(o.home, ".env"))
+`, title(b), b.Version, exe, first, b.Port, b.Host, window, filepath.Join(o.home, ".env"))
 }
 
 func info(b *bundle.Bundle, o options) error {
@@ -144,6 +157,11 @@ func info(b *bundle.Bundle, o options) error {
 	}
 	fmt.Printf("name      %s\nversion   %s\nbuild     %s\ntarget    %s\nnode      %s\nshipcase    %s\nsettings  %s\ndata      %s\n",
 		b.Name, b.Version, b.ID(), b.Target, node, b.Shipcase, filepath.Join(o.home, ".env"), filepath.Join(o.home, "data"))
+	if isOpen(o.home) {
+		if pid, err := os.ReadFile(filepath.Join(o.home, pidName)); err == nil {
+			fmt.Printf("pid       %s\n", pid)
+		}
+	}
 	return nil
 }
 

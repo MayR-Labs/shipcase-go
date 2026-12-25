@@ -28,7 +28,10 @@ func hasScreen() bool {
 	return true
 }
 
-const lockName = "window.lock" // it has the path of the window's program
+const (
+	lockName = "window.lock" // it has the path of the window's program
+	pidName  = "window.pid"  // which process holds the lock, since Windows lets nobody read a locked file
+)
 
 // onlyWindow makes sure that the app has one window, because a second app
 // would work on the same data. It is closed when the app ends.
@@ -44,6 +47,10 @@ func onlyWindow(name, home string) (*os.File, error) {
 		program, _ := io.ReadAll(f)
 		f.Close()
 		return nil, &openError{name, string(program)}
+	}
+	if err := os.WriteFile(filepath.Join(home, pidName), []byte(strconv.Itoa(os.Getpid())), 0o600); err != nil {
+		f.Close()
+		return nil, err
 	}
 	return f, f.Truncate(0)
 }

@@ -22,7 +22,7 @@ func init() { runtime.LockOSThread() }
 // inMacApp tells whether the program was opened as an app, from the Finder or
 // the Dock. In a terminal the same program works like any other.
 func inMacApp(exe string) bool {
-	return strings.HasSuffix(filepath.Dir(exe), ".app/Contents/MacOS") && os.Getppid() == 1
+	return inApp(exe) && os.Getppid() == 1
 }
 
 // runMacApp runs the app where nobody can see what it prints

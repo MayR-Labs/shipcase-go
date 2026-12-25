@@ -47,6 +47,13 @@ type Manifest struct {
 	Window    string            `json:"window,omitempty"` // the program in the payload that shows the app in a window
 	Env       map[string]string `json:"env,omitempty"`
 	Persist   []string          `json:"persist,omitempty"` // folders in the app that outlive an update
+	Install   *Install          `json:"install,omitempty"` // set if the program makes itself an app
+}
+
+// Install is what a program needs to make itself an app on somebody's computer
+type Install struct {
+	ID   string `json:"id"`
+	Icon []byte `json:"icon,omitempty"` // in the format of the system
 }
 
 // ID names this exact build
