@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/MayR-Labs/shipcase-go/internal/bundle"
 	"golang.org/x/sys/windows"
@@ -115,6 +116,19 @@ func openApp(b *bundle.Bundle, _ string) error {
 	return nil
 }
 
+// removeSoon tries again for a few seconds, because Windows keeps a program's
+// file and folder in use until a moment after the program has ended
+func removeSoon(name string) error {
+	for tries := 0; ; tries++ {
+		err := os.Remove(name)
+		inUse := errors.Is(err, windows.ERROR_ACCESS_DENIED) || errors.Is(err, windows.ERROR_SHARING_VIOLATION)
+		if !inUse || tries == 25 {
+			return err
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
 func deleteApp(b *bundle.Bundle, at string) error {
 	if !isOurs(at, b.Name) {
 		return fmt.Errorf("%s is another program, so it was left alone", at)
@@ -132,7 +146,7 @@ func deleteApp(b *bundle.Bundle, at string) error {
 	dir := filepath.Dir(at)
 	os.Remove(filepath.Join(dir, "icon.ico")) // there may be none
 	if exe, err := os.Executable(); err != nil || !strings.EqualFold(exe, at) {
-		return errors.Join(os.Remove(at), os.Remove(dir))
+		return errors.Join(removeSoon(at), removeSoon(dir))
 	}
 	// Windows doesn't let a program delete itself, so another one does it after
 	cmd := exec.Command("cmd")

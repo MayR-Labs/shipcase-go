@@ -2,6 +2,7 @@ package launch
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"net"
@@ -103,6 +104,24 @@ func get(t *testing.T, port string) string {
 	}
 	t.Fatal("the app never answered")
 	return ""
+}
+
+// Opening the app from the menu while it is open must end quietly. On Windows
+// an error would leave a console that waits for Enter and keeps the app's file.
+func TestOpenedTwice(t *testing.T) {
+	home := t.TempDir()
+	first, err := onlyWindow("shop", home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, packWith(t, "1", "exit 0"), "run", "--log", "--port", freePort(t), "--home", home)
+	cmd.Env = append(os.Environ(), "DISPLAY=:0", "SSH_CONNECTION=") // as if there is a screen
+	if out, err := cmd.CombinedOutput(); err != nil || len(out) > 0 {
+		t.Errorf("the second one gave %v, and said %q", err, out)
+	}
 }
 
 func TestPackedApp(t *testing.T) {

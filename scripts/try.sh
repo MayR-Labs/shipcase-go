@@ -63,6 +63,17 @@ ready() {
 	done
 	fail "the app never answered"
 }
+# Waits until the app's window has shown a page, and puts its browser in $seen.
+# It can take minutes: a Mac translates all of Electron for Intel the first time.
+shown() {
+	for _ in $(seq 480); do
+		seen=$(curl -s "$url/api/seen")
+		case $seen in *Mozilla*) return ;; esac
+		sleep 0.5
+	done
+	echo "No window yet. What runs:" >&2
+	if command -v tasklist >/dev/null; then tasklist >&2; else ps -axo pid,etime,time,args | grep -F "$home" >&2; fi || true
+}
 visits() { curl -s "$url/" | sed -n 's/.*Visits: <!-- -->\([0-9]*\)<.*/\1/p'; }
 check() {
 	ready
@@ -105,14 +116,16 @@ if [ "${2:-}" = app ]; then
 	log=$home/logs/app.log
 	has "makes the app" "$("$app")" "Making the app"
 	ready
-	for _ in $(seq 120); do
-		seen=$(curl -s "$url/api/seen")
-		case $seen in *Mozilla*) break ;; esac
-		sleep 0.5
-	done
+	shown
 	has "its window" "$seen" "$3"
 	! "$app" app --remove 2>/dev/null || fail "it was taken away while it was open"
 	has "the same version only opens" "$("$app")" "Opening"
+	if command -v powershell >/dev/null; then
+		# The second one has to leave by itself, or its file stays in use
+		sleep 5
+		name=$("$app" info | sed -n 's/^name *//p')
+		has "only one stays open" "$(powershell -NoProfile -Command "'open: ' + @(Get-Process | Where-Object Path -like '*\\Programs\\$name\\*').Count" | tr -d '\r')." "open: 1."
+	fi
 	pid=$(sed -n 's/^pid *//p' <<<"$("$app" info)")
 	if command -v taskkill >/dev/null; then taskkill //PID "$pid" //T //F >/dev/null; else kill "$pid"; fi
 	pid=
@@ -134,12 +147,7 @@ if [ "${2:-}" = window ]; then
 		pid=$!
 		ready
 	fi
-	seen=
-	for _ in $(seq 120); do
-		seen=$(curl -s "$url/api/seen")
-		case $seen in *Mozilla*) break ;; esac
-		sleep 0.5
-	done
+	shown
 	has "window" "$seen" "$3"
 	! grep -F "in the browser instead" "$log" || fail "the window did not open"
 	kill $pid

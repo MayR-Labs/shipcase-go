@@ -101,7 +101,12 @@ func run(args []string) error {
 			}
 			err = start(ctx, b, o, log, log)
 			var open *openError
-			if err != nil && !errors.As(err, &open) {
+			if errors.As(err, &open) {
+				// Opened a second time. With an error, Windows would keep a console
+				// waiting for Enter, out of sight, and the app could not be taken away.
+				return nil
+			}
+			if err != nil {
 				fmt.Fprintln(log, err)
 			}
 			return err
