@@ -13,7 +13,7 @@ const P = {
   app: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', systems: 'M3 5h18v11H3zM8 20h8M12 16v4', window: 'M3 5h18v14H3zM3 9h18M6 7h.01M8.5 7h.01', give: 'M12 3v11M7.5 9.5L12 14l4.5-4.5M4 15v5h16v-5',
   env: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4', files: 'M3 6h6l2 2h10v11H3z', build: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
   plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18', next: 'M10 6l6 6-6 6', file: 'M6 3h8l4 4v14H6zM14 3v4h4', alert: 'M12 4l9 16H3zM12 10v4M12 17h.01', info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01',
-  check: 'M5 12l5 5 9-10', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', up: 'M12 20V9M7 13l5-5 5 5M5 4h14', menu: 'M4 7h16M4 12h16M4 17h16', undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', code: 'M8 7l-5 5 5 5M16 7l5 5-5 5',
+  check: 'M5 12l5 5 9-10', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', up: 'M12 20V9M7 13l5-5 5 5M5 4h14', menu: 'M4 7h16M4 12h16M4 17h16', undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3', github: 'M6 8.5v7M6 3.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6 15.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM18 3.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM18 8.5v1a4 4 0 0 1-4 4h-4a4 4 0 0 0-4 2', again: 'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6', out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', code: 'M8 7l-5 5 5 5M16 7l5 5-5 5',
 }
 export const Icon = ({ name }) => html`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d=${P[name]} /></svg>`
 

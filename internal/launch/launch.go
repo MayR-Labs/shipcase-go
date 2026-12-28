@@ -156,7 +156,7 @@ Commands
   version           show only the version
 
 Options
-  --port 8080       the port to use. PORT does the same (normally %d)
+  --port 8080       use this port only. Normally %d, or the next free one
   --host 0.0.0.0    let other computers open it. HOST does the same (normally %s)
   --env-file FILE   read more settings from a file
   --home DIR        keep the app's files in another folder. SHIPCASE_HOME does the same

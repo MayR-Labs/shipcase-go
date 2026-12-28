@@ -27,6 +27,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/MayR-Labs/shipcase-go/internal/ci"
 	"github.com/MayR-Labs/shipcase-go/internal/config"
 	"github.com/MayR-Labs/shipcase-go/internal/web"
 )
@@ -46,6 +47,8 @@ type Server struct {
 	once                sync.Once
 	lns                 []net.Listener
 	port                int
+	github              string // where to ask it
+	pushing             sync.Mutex
 
 	mu    sync.Mutex
 	codes map[string]time.Time // each is exchanged once for the token
@@ -62,7 +65,7 @@ func New(dir, version, build string) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{dir: dir, version: version, build: build, root: root, token: random(), quit: make(chan struct{}), codes: map[string]time.Time{}}
+	s := &Server{dir: dir, version: version, build: build, root: root, github: ci.API, token: random(), quit: make(chan struct{}), codes: map[string]time.Time{}}
 	s.handler = s.routes()
 	return s, nil
 }
@@ -212,11 +215,15 @@ func (s *Server) routes() http.Handler {
 		reply(w, http.StatusOK, map[string]string{"token": s.token})
 	})
 	for pattern, f := range map[string]func(http.ResponseWriter, *http.Request) (any, error){
-		"GET /api/state":    s.state,
-		"GET /api/revision": s.revisionNow,
-		"POST /api/check":   s.check,
-		"PUT /api/config":   s.save,
-		"GET /api/files":    s.files,
+		"GET /api/state":     s.state,
+		"GET /api/revision":  s.revisionNow,
+		"POST /api/check":    s.check,
+		"PUT /api/config":    s.save,
+		"GET /api/files":     s.files,
+		"GET /api/ci":        s.ci,
+		"GET /api/ci/builds": s.ciBuilds,
+		"POST /api/ci/setup": s.ciSetup,
+		"POST /api/ci/build": s.ciBuild,
 		"POST /api/finish": func(http.ResponseWriter, *http.Request) (any, error) {
 			s.once.Do(func() { close(s.quit) }) // Serve still sends this answer
 			return struct{}{}, nil

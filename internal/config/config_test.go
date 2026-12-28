@@ -12,7 +12,7 @@ import (
 
 func TestRead(t *testing.T) {
 	dir := t.TempDir()
-	if c, err := Read(dir); err != nil || c.Port != 3000 || c.Host != "127.0.0.1" {
+	if c, err := Read(dir); err != nil || c.Port != 6572 || c.Host != "127.0.0.1" {
 		t.Fatalf("without a file: %+v, %v", c, err)
 	}
 	for text, wrong := range map[string]string{

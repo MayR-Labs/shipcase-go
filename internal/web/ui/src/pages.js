@@ -1,16 +1,17 @@
 // The pages, one for each kind of option
 import { html, cx, Icon, asIcon, plural } from './lib.js'
 import { S, set, setIcon, envRow, open, say, problem, go } from './state.js'
+import { GitHub } from './github.js'
 import { B, Pill, Note, Card, Row, Text, Num, Switch, Seg, Pick, Paths, Wrong } from './ui.js'
 
 const app = () => S.checked?.app
 const hasServer = () => app()?.server ?? true
-const Head = ({ title, children }) => html`<div class="head"><h1>${title}</h1><p>${children}</p></div>`
+export const Head = ({ title, children }) => html`<div class="head"><h1>${title}</h1><p>${children}</p></div>`
 const appName = () => S.form.title || S.form.name || app()?.name || 'My App'
 
 export const pages = [
   ['app', 'app', 'App', App], ['systems', 'systems', 'Systems', Systems], ['window', 'window', 'Window', Window], ['give', 'give', 'What people get', Give],
-  ['env', 'env', 'Settings', Settings], ['files', 'files', 'Files', Files], ['build', 'build', 'Build', Build],
+  ['env', 'env', 'Settings', Settings], ['files', 'files', 'Files', Files], ['build', 'build', 'Build', Build], ['github', 'github', 'GitHub', GitHub],
 ]
 
 export const Picture = ({ big }) => {
@@ -68,7 +69,7 @@ function Systems() {
         <${Row} option="includeNode" name="Put Node.js inside" text="People then don’t have to install it. Adds about 45 MB."><${Switch} option="includeNode" /><//>
         ${f.includeNode && html`<${Row} option="nodeVersion" name="Version" text="Such as 24 or 24.1.0. Leave it empty for the one on the computer that builds."><${Text} option="nodeVersion" mono placeholder=${S.info.node} /><//>`}
         ${(app()?.bytecode ?? true) && html`<${Row} option="bytecode" name="Compile the server code" text="Makes your source harder to read, but not impossible."><${Switch} option="bytecode" /><//>`}
-        ${f.bytecode && S.checked?.noBytecode && !problem('bytecode') && html`<div class="in-card"><${Note} kind="warn">${S.checked.noBytecode} Build each one on a computer of its kind, such as in GitHub Actions.<//></div>`}`
+        ${f.bytecode && S.checked?.noBytecode && !problem('bytecode') && html`<div class="in-card"><${Note} kind="warn">${S.checked.noBytecode} Build each one on a computer of its kind. <button type="button" class="link" onClick=${() => go('github')}>GitHub can do that</button>.<//></div>`}`
     : html`<div class="in-card"><${Note}>This app runs in the browser only, so it doesn’t need Node.js.<//></div>`}
     <//>`
 }
@@ -161,7 +162,7 @@ function Settings() {
     <//>
     <${Card} title="Address">
       <${Row} option="host" name="Who can open it" text=${f.host === '127.0.0.1' ? 'Only the computer it runs on.' : f.host === '0.0.0.0' ? 'Other computers on the network too.' : 'Listens on the address below.'}><div class="stack"><${Seg} label="Who can open it" value=${['127.0.0.1', '0.0.0.0'].includes(f.host) ? f.host : 'other'} options=${[['127.0.0.1', 'This computer'], ['0.0.0.0', 'The network'], ['other', 'Other']]} onChange=${(v) => set('host', v === 'other' ? '' : v)} />${!['127.0.0.1', '0.0.0.0'].includes(f.host) && html`<${Text} option="host" mono placeholder="192.168.1.20" />`}</div><//>
-      <${Row} option="port" name="Port"><${Num} option="port" /><//>
+      <${Row} option="port" name="Port" text="Where the app starts. If another program uses it, the app takes the next free one."><${Num} option="port" /><//>
     <//>`
 }
 

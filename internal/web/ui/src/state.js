@@ -1,7 +1,7 @@
 // What the page knows, and what changes it. S is one object; draw() shows it.
 import { api, picture } from './api.js'
 
-export const S = { info: null, form: null, saved: '', checked: null, page: 'app', dialog: null, toast: null, busy: false, offline: false, stale: false, done: false, error: null, icon: null }
+export const S = { info: null, form: null, saved: '', checked: null, page: 'app', dialog: null, toast: null, busy: false, offline: false, stale: false, done: false, error: null, icon: null, ci: null, builds: null, starting: false }
 let paint = () => {}
 export const onDraw = (f) => { paint = f }
 export const draw = () => paint()
@@ -127,6 +127,7 @@ export async function finish() {
 // Someone may have changed the file in an editor, or stopped Shipcase
 export async function look() {
   if (!S.form || S.done || S.busy || S.dialog) return
+  if (S.page === 'github') loadCI() // they may have committed
   try {
     const { revision } = await api('/revision')
     S.offline = false
@@ -158,8 +159,45 @@ export function go(page) {
   S.page = page
   S.side = false
   draw()
+  if (page === 'github') loadCI()
   document.getElementById('page')?.scrollTo(0, 0)
 }
+
+// The builds on GitHub. What git knows is there at once, and GitHub's answer
+// comes later.
+let again, turn = 0
+export async function loadCI() {
+  clearTimeout(again)
+  const n = ++turn
+  try {
+    const ci = await api('/ci')
+    if (n !== turn) return
+    S.ci = ci
+    S.offline = false
+    draw()
+    if (ci.problem) return
+    const builds = await api('/ci/builds')
+    if (n !== turn) return
+    S.builds = builds
+    draw()
+    const busy = builds.builds.some((b) => ['waiting', 'building'].includes(b.state))
+    if (busy && builds.signedIn) again = setTimeout(() => S.page === 'github' && !document.hidden && !S.done && loadCI(), 20000)
+  } catch (e) { if (n === turn) failed(e) }
+}
+
+async function send(path, body, done) {
+  if (S.starting) return
+  S.starting = true
+  draw()
+  try {
+    done(await api(path, { method: 'POST', body }))
+  } catch (e) { failed(e) } finally {
+    S.starting = false
+    loadCI()
+  }
+}
+export const setUpCI = (each) => send('/ci/setup', { each }, () => say(`Wrote ${S.ci.file}. Commit it next`))
+export const startBuild = (again) => send('/ci/build', { commit: S.ci.commit, again }, ({ tag }) => say(`Pushed ${tag}. GitHub builds the app now`))
 
 export const open = (dialog) => { S.dialog = dialog; draw() }
 export const shut = () => { S.dialog = null; draw() }

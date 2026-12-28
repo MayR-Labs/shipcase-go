@@ -34,7 +34,7 @@
     "dist": { "type": "string", "description": "Folder that the build of a Vite app makes. Normally dist." },
     "out": { "type": "string", "description": "Folder for the packed programs. Normally a new one in shipcase/builds." },
     "host": { "type": "string", "default": "127.0.0.1", "description": "Where the app listens. 0.0.0.0 lets other computers open it." },
-    "port": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 3000 },
+    "port": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 6572 },
     "open": { "type": "boolean", "default": false, "description": "Open the browser when the app starts." },
     "window": {
       "type": "string",

@@ -152,8 +152,15 @@ func install(b *bundle.Bundle, o options, self, exe string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := s.Status(); !errors.Is(err, service.ErrNotInstalled) {
+	_, err = s.Status()
+	was := !errors.Is(err, service.ErrNotInstalled)
+	if was {
 		s.Stop() // an update
+	}
+	if err := servicePort(o, env, was); err != nil {
+		return err
+	}
+	if was {
 		if err := s.Uninstall(); err != nil {
 			return err
 		}

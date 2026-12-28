@@ -72,7 +72,7 @@ type Config struct {
 
 // New returns the usual options
 func New() *Config {
-	return &Config{Set: map[string]bool{}, Host: "127.0.0.1", Port: 3000, Window: NoWindow, Electron: newElectron(), Mac: newMac(), Windows: newSystem(), Linux: newSystem()}
+	return &Config{Set: map[string]bool{}, Host: "127.0.0.1", Port: 6572, Window: NoWindow, Electron: newElectron(), Mac: newMac(), Windows: newSystem(), Linux: newSystem()}
 }
 
 // Text is what the project's file says for these options. Those that few
@@ -144,14 +144,19 @@ func Save(dir string, c *Config, replace bool) error {
 
 // Read returns the project's options, or the usual ones if it has no file
 func Read(dir string) (*Config, error) {
-	c := New()
 	b, err := os.ReadFile(filepath.Join(dir, File))
 	if errors.Is(err, os.ErrNotExist) {
-		return c, nil
+		return New(), nil
 	}
 	if err != nil {
 		return nil, err
 	}
+	return Parse(b)
+}
+
+// Parse reads the text of the project's file
+func Parse(b []byte) (*Config, error) {
+	c := New()
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
 	if err := d.Decode(c); err != nil {

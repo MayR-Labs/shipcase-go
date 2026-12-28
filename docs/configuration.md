@@ -51,7 +51,7 @@ Packages such as `sharp` have a part for each system, which Shipcase gets from n
 |---|---|
 | `env` | Default settings. They are packed as plain text, **so no secrets** |
 | `envFile` | Read more of them from a file made for this, such as `.env.client`. `env` wins |
-| `host`, `port` | Where the app listens. Normally `127.0.0.1` and `3000` |
+| `host`, `port` | Where the app listens. Normally `127.0.0.1` and `6572`. If another program uses the port, the app takes the next free one, and says so |
 | `persist` | Folders that the app writes to. They are kept through updates, and start empty |
 | `include` | Files that the app reads and the framework didn't notice, such as database migrations |
 | `exclude` | Files to leave out |

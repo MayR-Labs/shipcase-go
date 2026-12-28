@@ -182,6 +182,7 @@ verify_installation() {
         echo "  shipcase init        # Set up your web app, in its folder"
         echo "  shipcase configure   # Change its options in your browser"
         echo "  shipcase build       # Pack it"
+        echo "  shipcase ci:setup    # Have GitHub build it"
         echo ""
         echo -e "For more information, visit: ${BLUE}https://github.com/${REPO}${NC}"
     else

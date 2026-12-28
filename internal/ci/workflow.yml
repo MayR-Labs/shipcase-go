@@ -1,0 +1,177 @@
+# Builds the app with Shipcase, and puts the programs in a release.
+# Made by "shipcase ci:setup". To start a build, run "shipcase ci:build".
+#
+# A tag is built once. If it has a release already, nothing happens. To build it
+# again, delete the release and run this again.
+name: [[if eq .Folder "."]]Shipcase[[else]][[print "Shipcase, " .Folder | quote]][[end]]
+
+on:
+  push:
+    tags:
+      - [[quote .Pattern]]
+
+permissions:
+  contents: read
+
+# One run at a time for each tag, so that two can't both find no release
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Stops here if the tag has a release. Or else it reads shipcase.json, and
+  # decides which computers to use.
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: MayR-Labs/shipcase-go@[[.Ref]]
+      - id: plan
+        run: shipcase ci:plan[[if .Each]] --each-system[[end]]
+        working-directory: [[quote .Folder]]
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  build:
+    name: Build ${{ matrix.targets }}
+    needs: plan
+    if: needs.plan.outputs.jobs != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: [[quote .Folder]]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+[[- if eq .Manager "pnpm"]]
+      - uses: pnpm/action-setup@v6
+        with:
+[[- if .ManagerVersion]]
+          version: [[quote .ManagerVersion]]
+[[- else]]
+          package_json_file: [[if eq .InstallIn "."]]package.json[[else]][[print .InstallIn "/package.json" | quote]][[end]]
+[[- end]]
+[[- end]]
+[[- if eq .Manager "bun"]]
+      - uses: oven-sh/setup-bun@v2
+[[- end]]
+      - uses: actions/setup-node@v7
+        with:
+[[- if .NodeFile]]
+          node-version-file: [[quote .NodeFile]]
+[[- else]]
+          node-version: [[quote .NodeVersion]]
+[[- end]]
+      - uses: MayR-Labs/shipcase-go@[[.Ref]]
+      - name: Install the packages
+        run: [[.Install]]
+        working-directory: [[quote .InstallIn]]
+
+      # For settings that the build needs and that are not in git. Put the lines of
+      # your .env file in a secret of the repository, named SHIPCASE_ENV.
+      - name: Add SHIPCASE_ENV to .env
+        run: if [ -n "$SHIPCASE_ENV" ]; then printf '\n%s\n' "$SHIPCASE_ENV" >> .env; fi
+        env:
+          SHIPCASE_ENV: ${{ secrets.SHIPCASE_ENV }}
+[[- if .Sign]]
+
+      # MAC_CERTIFICATE is your Developer ID certificate with its key, exported as a
+      # .p12 file and then made text with: base64 -i certificate.p12
+      - name: Get what signs the app for Macs
+        if: matrix.sign
+        run: |
+          if [ -z "$MAC_CERTIFICATE" ]; then
+            echo "::error::The secret MAC_CERTIFICATE is missing, and mac.signIdentity in shipcase.json needs it"
+            exit 1
+          fi
+          keychain=$RUNNER_TEMP/shipcase.keychain-db
+          password=$(uuidgen)
+          printf '%s' "$MAC_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$MAC_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$RUNNER_TEMP/certificate.p12"
+[[- if .NotaryProfile]]
+          xcrun notarytool store-credentials "$NOTARY_PROFILE" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD"
+[[- end]]
+        env:
+          MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+[[- if .NotaryProfile]]
+          NOTARY_PROFILE: [[quote .NotaryProfile]]
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+[[- end]]
+[[- end]]
+
+      # --no-secrets stops the build if values from .env are in the app, because
+      # everybody who can see the release could read them
+      - name: Build the app
+        run: shipcase build --target "$TARGETS" --no-secrets --out "$OUT"
+        env:
+          TARGETS: ${{ matrix.targets }}
+          OUT: ${{ runner.temp }}/packed
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shipcase-${{ matrix.id }}
+          path: ${{ runner.temp }}/packed
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          overwrite: true
+
+  # Only if every program was built, so a tag never has half a release
+  release:
+    name: Release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: packed
+      - name: Make the release
+        run: |
+          mkdir release
+          # Each computer wrote facts about its own programs. Put those together.
+          find packed -type f | sort | while IFS= read -r file; do
+            to=release/${file##*/}
+            case $file in
+              *-build.txt)
+                if [ -f "$to" ]; then echo >> "$to"; fi
+                cat "$file" >> "$to" ;;
+              *) mv "$file" "$to" ;;
+            esac
+          done
+          title=$(head -n 1 release/*-build.txt)
+          { echo '```text'; cat release/*-build.txt; echo '```'; } > notes.md
+
+          # Other releases of the repository, such as v1.2.0, stay the latest one
+          latest=--latest
+          case $(gh release view --json tagName --jq .tagName 2> /dev/null || true) in
+            '' | shipcase-build-*) ;;
+            *) latest=--latest=false ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "$title" --notes-file notes.md "$latest"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

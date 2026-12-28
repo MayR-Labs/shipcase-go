@@ -7,6 +7,7 @@ import { signIn } from './api.js'
 import { S, onDraw, draw, load, look, save, finish, dirty, problemsOn, showProblem, go, open, shut, say } from './state.js'
 import { B, Note, Dialog, Browse, Seg } from './ui.js'
 import { pages, Picture, Outputs } from './pages.js'
+import { startDialog, setUpDialog } from './github.js'
 
 const THEME = 'shipcase-theme'
 const theme = () => localStorage.getItem(THEME) || 'system'
@@ -44,6 +45,8 @@ function Bar() {
 }
 
 const dialogs = {
+  start: startDialog,
+  setup: setUpDialog,
   browse: (d) => html`<${Browse} ...${d} />`,
   file: () => html`<${Dialog} wide title=${S.info.file} foot=${html`<${B} icon="copy" onClick=${() => copy(S.checked.text)}>Copy<//><${B} primary onClick=${shut}>Close<//>`}><p class="muted">${dirty() ? 'What will be saved.' : 'What is saved.'}</p><pre class="code">${S.checked?.text}</pre><//>`,
   discard: () => html`<${Dialog} title="Discard your changes?" foot=${html`<${B} onClick=${shut}>Keep editing<//><${B} primary class="bad" onClick=${() => { shut(); load() }}>Discard<//>`}><p>The page goes back to what ${S.info.file} says.</p><//>`,

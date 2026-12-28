@@ -2,7 +2,7 @@
 
 Where the work stands, for whoever goes on with it. Updated with every phase.
 
-**Now:** `v0.2.0` is the newest release, and the repository is public. Shipcase packs Next.js, Nuxt and browser-only (Vite) apps for five systems. `shipcase init` sets a project up, `shipcase configure` changes its options on a page in the browser, and `shipcase build` packs what `shipcase.json` says. The packed program can make itself an app on macOS, Windows and Linux, and open it.
+**Now:** `v0.3.0` is the newest release, and the repository is public. Shipcase packs Next.js, Nuxt and browser-only (Vite) apps for five systems. `shipcase init` sets a project up, `shipcase configure` changes its options on a page in the browser, and `shipcase build` packs what `shipcase.json` says. `shipcase ci:setup` and `shipcase ci:build` have GitHub do that, and make a release. The packed program can make itself an app on macOS, Windows and Linux, and open it.
 
 | Phase | Status |
 |---|---|
@@ -16,7 +16,9 @@ Where the work stands, for whoever goes on with it. Updated with every phase.
 | 8. Release `v0.1.0` | done |
 | 9. `init`, `configure` in the browser, and a `build` without questions | done |
 | 10. Release `v0.2.0` | done |
-| 11. Archive mlpack | next |
+| 11. Builds on GitHub, with `ci:setup`, `ci:build` and a page in `configure` | done |
+| 12. Release `v0.3.0` | done |
+| 13. Archive mlpack | next |
 
 How to build and test it, and what is where, is in the [README](README.md#work-on-it).
 
@@ -33,8 +35,12 @@ How to build and test it, and what is where, is in the [README](README.md#work-o
 - GitHub sometimes has no Mac for `darwin-arm64` and gives up after 15 minutes. That is not a mistake in the code: run the failed jobs again. The same goes for the run before a release.
 - `scripts/try.sh PROGRAM app BROWSER` tries what a person does: run the program, get the app, take it away.
 
+- The workflow of `ci:setup` is `internal/ci/workflow.yml`. It only calls `shipcase ci:plan`, `shipcase build` and `gh`, so most changes belong in Go. Check it with [actionlint](https://github.com/rhysd/actionlint) after a change.
+- That workflow uses the action (`action.yml`) of the release that made it, so it can only run once that release is out.
+
 ## Not tried yet
 
+- The certificate and notary steps of the workflow, for the same reason as below.
 - Signing with a real Apple Developer ID, and notarizing. It works with the identity `-`, which is none.
 
 ## The first release

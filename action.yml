@@ -1,0 +1,91 @@
+name: 'Shipcase'
+description: 'Installs Shipcase, which packs a web app into one program or a desktop app'
+author: 'MayR Labs'
+branding:
+  icon: 'package'
+  color: 'blue'
+
+inputs:
+  version:
+    description: 'Release to install, such as "v0.3.0" or "latest". Normally the tag in "uses", such as MayR-Labs/shipcase-go@v0.3.0, and otherwise the latest.'
+    required: false
+    default: ''
+  verify-provenance:
+    description: 'Check that the program was built by the release workflow of Shipcase, and not only its checksum.'
+    required: false
+    default: 'true'
+  token:
+    description: 'Token that gh uses for that check.'
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  version:
+    description: 'The version that was installed.'
+    value: ${{ steps.install.outputs.version }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Install Shipcase
+      id: install
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
+        VERIFY_PROVENANCE: ${{ inputs.verify-provenance }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: |
+        set -euo pipefail
+        repo=MayR-Labs/shipcase-go
+
+        version=$INPUT_VERSION
+        if [ -z "$version" ]; then
+          version=latest
+          if [[ "${ACTION_REF:-}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]]; then version=$ACTION_REF; fi
+        fi
+        if [ "$version" = latest ]; then
+          # The tag itself, so that the program and its checksum are from one release
+          url=$(curl -fsSLI --retry 3 -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest")
+          version=${url##*/}
+        fi
+        if [[ ! "$version" =~ ^v[0-9] ]]; then version=v$version; fi
+
+        case $RUNNER_OS in
+          Linux) os=linux ;;
+          macOS) os=darwin ;;
+          Windows) os=windows ;;
+          *) echo "::error::Shipcase doesn't run on $RUNNER_OS"; exit 1 ;;
+        esac
+        case $RUNNER_ARCH in
+          X64) arch=amd64 ;;
+          ARM64) arch=arm64 ;;
+          *) echo "::error::Shipcase doesn't run on $RUNNER_ARCH"; exit 1 ;;
+        esac
+        ext=''
+        if [ "$os" = windows ]; then ext=.exe; fi
+        file=shipcase-$os-$arch$ext
+
+        dir=$RUNNER_TEMP/shipcase-bin
+        mkdir -p "$dir"
+        for name in "$file" checksums.txt; do
+          curl -fsSL --retry 3 -o "$dir/$name" "https://github.com/$repo/releases/download/$version/$name"
+        done
+
+        want=$(awk -v f="$file" '$2 == f || $2 == "*"f { print $1 }' "$dir/checksums.txt")
+        # From stdin: given a Windows path, sha256sum starts its output with "\"
+        if command -v sha256sum > /dev/null; then got=$(sha256sum < "$dir/$file"); else got=$(shasum -a 256 < "$dir/$file"); fi
+        got=${got%% *}
+        if [ -z "$want" ] || [ "$want" != "$got" ]; then
+          echo "::error::The checksum of $file is $got, and should be ${want:-in checksums.txt}"
+          exit 1
+        fi
+        if [ "$VERIFY_PROVENANCE" = true ]; then
+          gh attestation verify "$dir/$file" --repo "$repo" --signer-workflow "$repo/.github/workflows/release.yml"
+        fi
+
+        mv "$dir/$file" "$dir/shipcase$ext"
+        chmod +x "$dir/shipcase$ext"
+        if [ "$os" = windows ]; then cygpath -w "$dir" >> "$GITHUB_PATH"; else echo "$dir" >> "$GITHUB_PATH"; fi
+        "$dir/shipcase$ext" version
+        echo "version=$version" >> "$GITHUB_OUTPUT"

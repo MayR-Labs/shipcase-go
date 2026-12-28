@@ -171,14 +171,21 @@ func (p *Project) buildCommand() []string {
 	if !p.script {
 		return append([]string{"npx", "--no-install"}, p.Framework.command...)
 	}
+	name, _ := p.Manager()
+	return []string{name, "run", "build"}
+}
+
+// Manager is the project's package manager, and the folder that has its lock
+// file. In a monorepo that is further up. Without one it is npm, and no folder.
+func (p *Project) Manager() (name, dir string) {
 	for d := p.Dir; ; d = filepath.Dir(d) {
 		for _, l := range [][2]string{{"pnpm-lock.yaml", "pnpm"}, {"yarn.lock", "yarn"}, {"bun.lock", "bun"}, {"bun.lockb", "bun"}, {"package-lock.json", "npm"}} {
 			if _, err := os.Stat(filepath.Join(d, l[0])); err == nil {
-				return []string{l[1], "run", "build"}
+				return l[1], d
 			}
 		}
 		if d == filepath.Dir(d) {
-			return []string{"npm", "run", "build"}
+			return "npm", ""
 		}
 	}
 }

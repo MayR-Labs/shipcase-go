@@ -30,7 +30,7 @@ func TestSetUp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Name != "shop" || c.Version != "" || c.Framework != "" || !c.IncludeNode || c.Port != 3000 || c.Window != config.NoWindow {
+	if c.Name != "shop" || c.Version != "" || c.Framework != "" || !c.IncludeNode || c.Port != 6572 || c.Window != config.NoWindow {
 		t.Errorf("got %+v", c)
 	}
 	if slices.Contains(target.All, target.Host()) && !slices.Equal(c.Targets, []string{target.Host().String()}) {

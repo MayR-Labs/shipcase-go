@@ -36,6 +36,7 @@ type packer struct {
 	*config.Config
 	dir       string
 	skipBuild bool
+	noSecrets bool // stop if there are secrets in the app
 	out, log  io.Writer
 
 	cache     string // folder for downloads
@@ -157,6 +158,9 @@ func (p *packer) run(ctx context.Context) error {
 		return err
 	}
 	p.report(built)
+	if p.noSecrets && len(built.Leaks) > 0 {
+		return errors.New("stopped, because of --no-secrets and the secrets above. Keep them on a server of yours, or leave --no-secrets out if anybody may read them")
+	}
 	if built.Static != nil {
 		runtimes, p.node, p.nodeMin = nil, "", "" // the program serves the files itself
 	}

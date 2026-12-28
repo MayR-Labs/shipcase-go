@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"io"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -59,20 +58,6 @@ func onlyWindow(name, home string) (*os.File, error) {
 type openError struct{ name, program string }
 
 func (e *openError) Error() string { return e.name + " is already open" }
-
-// nearPort returns the port, or the first free one after it. Nobody types the
-// address of a window, so another program on the port doesn't matter. It starts
-// at the same one each time, because pages keep data by address.
-func nearPort(host, port string) string {
-	first, _ := strconv.Atoi(port)
-	for n := first; n < first+50 && n < 65536; n++ {
-		if l, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(n))); err == nil {
-			l.Close()
-			return strconv.Itoa(n)
-		}
-	}
-	return port
-}
 
 // view is the program that shows the window, while it runs
 type view struct {

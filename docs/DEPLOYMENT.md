@@ -56,13 +56,13 @@ sudo ./shop-1_0_0-linux-x64 install --env-file shop.env
 rm shop.env
 ```
 
-The settings are now in `/var/lib/shop/.env`. The app answers on the server itself, at `http://localhost:3000`, and nowhere else yet. To use another port, add `--port 3001`. Each app on a server needs its own.
+The settings are now in `/var/lib/shop/.env`. The app answers on the server itself, at `http://localhost:6572`, and nowhere else yet. If another program had that port, `install` took the next free one and told you. It is kept in that file, so the address stays the same. To choose a port yourself, add `--port 6573`.
 
 **5. Put a web server in front**, for the domain and HTTPS. With [Caddy](https://caddyserver.com/docs/install), this is all of `/etc/caddy/Caddyfile`. It gets the certificate by itself:
 
 ```
 shop.example.com {
-	reverse_proxy 127.0.0.1:3000
+	reverse_proxy 127.0.0.1:6572
 }
 ```
 
@@ -79,7 +79,7 @@ server {
 	client_max_body_size 20m;
 
 	location / {
-		proxy_pass http://127.0.0.1:3000;
+		proxy_pass http://127.0.0.1:6572;
 		proxy_http_version 1.1;
 		proxy_set_header Host $host;
 		proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -91,7 +91,7 @@ server {
 }
 ```
 
-Next.js refuses server actions if `Host` is missing there. If the server has a firewall, open ports 80 and 443. Leave 3000 closed.
+Next.js refuses server actions if `Host` is missing there. If the server has a firewall, open ports 80 and 443. Leave 6572 closed.
 
 ### Update, go back, back up
 
@@ -113,7 +113,7 @@ sudo shop start
 ```bash
 sudo shop status                        # running or not, and where the settings and the log are
 sudo tail -50 /var/lib/shop/logs/app.log
-curl -I http://127.0.0.1:3000           # does the app answer, without Caddy or nginx?
+curl -I http://127.0.0.1:6572           # does the app answer, without Caddy or nginx?
 ```
 
 A page with "502" comes from Caddy or nginx, and means that the app doesn't answer. After a change to `.env`, run `sudo shop restart`.
@@ -126,12 +126,12 @@ One computer serves the app, and the others open it in a browser. On that comput
 sudo ./shop-1_0_0-linux-x64 install --host 0.0.0.0
 ```
 
-The others open `http://` with its name or address and the port, such as `http://192.168.1.20:3000`. Give that computer a fixed address in the router, so it doesn't change.
+The others open `http://` with its name or address and the port, such as `http://192.168.1.20:6572`. Give that computer a fixed address in the router, so it doesn't change.
 
 Windows blocks this until you allow the port, in PowerShell opened with **Run as administrator**:
 
 ```powershell
-New-NetFirewallRule -DisplayName shop -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow
+New-NetFirewallRule -DisplayName shop -Direction Inbound -Protocol TCP -LocalPort 6572 -Action Allow
 ```
 
 There is no HTTPS this way, so browsers turn off some things, such as the camera and copying from a button, and don't keep cookies that are marked `Secure`.

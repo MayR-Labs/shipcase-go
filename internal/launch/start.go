@@ -33,15 +33,37 @@ func start(ctx context.Context, b *bundle.Bundle, o options, stdout, stderr io.W
 			return err
 		}
 		defer only.Close()
-		if o.port == 0 {
-			env["PORT"] = nearPort(env["HOSTNAME"], env["PORT"])
+	}
+	// A second copy would work on the same data. Whoever chooses a port wants
+	// one all the same.
+	running, at := alone(o.home)
+	if running != nil {
+		defer running.Close()
+	} else if at != "" && !show && !o.service && o.port == 0 && os.Getenv("PORT") == "" {
+		if !o.open {
+			return fmt.Errorf("%s is running already, at %s", b.Name, at)
+		}
+		fmt.Fprintf(stderr, "%s is running already. Opening %s\n", b.Name, at)
+		openBrowser(at)
+		return nil
+	}
+	if o.port == 0 && !o.service { // or else somebody counts on that port
+		wanted := env["PORT"]
+		if env["PORT"], err = nearPort(env["HOSTNAME"], wanted); err != nil {
+			return err
+		}
+		if env["PORT"] != wanted && !show {
+			fmt.Fprintf(stderr, "Port %s is in use, so %s is at %s\n", wanted, b.Name, pageURL(env["HOSTNAME"], env["PORT"]))
 		}
 	}
 	addr := net.JoinHostPort(env["HOSTNAME"], env["PORT"])
-	if l, err := net.Listen("tcp", addr); err != nil {
-		return fmt.Errorf("the app can't use %s: %w\nAnother program may be using it. Choose another port with --port", addr, err)
-	} else {
-		l.Close()
+	if !free(env["HOSTNAME"], env["PORT"]) {
+		return portInUse(addr)
+	}
+	if running != nil {
+		if err := os.WriteFile(filepath.Join(o.home, runningURL), []byte(pageURL(env["HOSTNAME"], env["PORT"])), 0o600); err != nil {
+			return err
+		}
 	}
 
 	dir, held, err := unpack(b, o.home, stderr)

@@ -107,8 +107,8 @@ check() {
 
 "$app" version
 if [ "${2:-}" = app ]; then
-	url=http://127.0.0.1:3000 # what is packed, because nobody gives options
-	! curl -s "$url" >/dev/null || fail "something else is using port 3000"
+	url=http://127.0.0.1:6572 # what is packed, because nobody gives options
+	! curl -s "$url" >/dev/null || fail "something else is using port 6572"
 	settings=$("$app" info | sed -n 's/^settings *//p')
 	command -v cygpath >/dev/null && settings=$(cygpath "$settings")
 	home=$(dirname "$settings")

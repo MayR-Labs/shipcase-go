@@ -38,11 +38,13 @@ func root() *cobra.Command {
 into an app with a window of its own.
 
 Run shipcase init in the project's folder once. It makes ` + config.File + ` and opens
-a page in your browser to choose what you want. Then run shipcase build.`,
+a page in your browser to choose what you want. Then run shipcase build.
+
+GitHub can build it too: run shipcase ci:setup once, and then shipcase ci:build.`,
 		Example:      "  shipcase init\n  shipcase configure\n  shipcase build",
 		SilenceUsage: true, SilenceErrors: true, Version: version(),
 	}
-	c.AddCommand(initCommand(), configureCommand(), buildCommand())
+	c.AddCommand(initCommand(), configureCommand(), buildCommand(), ciSetupCommand(), ciBuildCommand(), ciPlanCommand())
 	c.AddCommand(&cobra.Command{
 		Use: "schema", Short: "Show the JSON Schema of " + config.File, Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -59,7 +61,7 @@ a page in your browser to choose what you want. Then run shipcase build.`,
 
 func buildCommand() *cobra.Command {
 	var f config.Config
-	var skipBuild, all bool
+	var skipBuild, noSecrets, all bool
 	c := &cobra.Command{
 		Use:   "build [folder]",
 		Short: "Build the app and pack it",
@@ -115,7 +117,7 @@ this time only. To change the file, run shipcase configure.`,
 			if err := o.Check(); err != nil {
 				return err
 			}
-			p := &packer{dir: dir, Config: o, skipBuild: skipBuild, out: cmd.OutOrStdout(), log: cmd.ErrOrStderr()}
+			p := &packer{dir: dir, Config: o, skipBuild: skipBuild, noSecrets: noSecrets, out: cmd.OutOrStdout(), log: cmd.ErrOrStderr()}
 			return p.run(cmd.Context())
 		},
 	}
@@ -140,6 +142,7 @@ this time only. To change the file, run shipcase configure.`,
 	fs.StringVar(&f.EnvFile, "env-file", "", "pack the settings in this .env file as the app's defaults. They are plain text, so no secrets")
 	fs.StringVar(&f.BuildCommand, "build-command", "", "how to build the app (default the build script, with the project's package manager)")
 	fs.BoolVar(&skipBuild, "skip-build", false, "pack the last build that shipcase made")
+	fs.BoolVar(&noSecrets, "no-secrets", false, "stop if secrets from the project's .env files are in the app, instead of only warning")
 	fs.BoolP("yes", "y", false, "")
 	fs.MarkDeprecated("yes", "shipcase build no longer asks anything")
 	c.MarkFlagsMutuallyExclusive("target", "all-targets")

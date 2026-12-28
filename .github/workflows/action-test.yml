@@ -1,0 +1,33 @@
+# Installs the newest release with action.yml, on every system
+name: Test the action
+on:
+  push:
+    branches: [main]
+    paths: [action.yml, .github/workflows/action-test.yml]
+  pull_request:
+    paths: [action.yml, .github/workflows/action-test.yml]
+  workflow_call: # by release.yml, when a release is out
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  action:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: install
+      - run: test "$(shipcase version)" = "$VERSION"
+        shell: bash
+        env:
+          VERSION: ${{ steps.install.outputs.version }}

@@ -61,6 +61,8 @@ scoop install mayr-labs/shipcase
 | `shipcase init` | Makes `shipcase.json` and the folder `shipcase`, then opens `configure`. Once for each project |
 | `shipcase configure` | Changes the options on a page in your browser. The page is only on your computer, and stops when you are done |
 | `shipcase build` | Builds with what `shipcase.json` says |
+| `shipcase ci:setup` | Has GitHub build the app. Once for each project |
+| `shipcase ci:build` | Starts a build on GitHub |
 
 `init` changes nothing if the project is set up already. `init --yes` only makes the files. On a computer without a browser, `configure --no-browser` shows the address, or edit `shipcase.json` [by hand](docs/configuration.md).
 
@@ -85,8 +87,18 @@ shipcase build --target mac-arm64,windows --out ../release
 | `--mac-output`, `--windows-output`, `--linux-output` | [What people get](#an-app-on-their-computer) |
 | `--title`, `--icon` | The name and the picture that people see |
 | `--skip-build` | Pack the last build again |
+| `--no-secrets` | Stop if values from your `.env` files are in the app, instead of only warning |
 
 `shipcase build --help` lists the rest, and [Configuration](docs/configuration.md) explains `shipcase.json`.
+
+### Build on GitHub
+
+```bash
+shipcase ci:setup      # once: adds a workflow for GitHub Actions. Commit it
+shipcase ci:build      # tags the last commit, and asks whether to push the tag
+```
+
+GitHub then builds the app the way `shipcase.json` says, and makes a release with the programs. Each tag is built once. You can do the same on the GitHub page of `shipcase configure`, which also links to each release. [Build on GitHub](docs/github-actions.md) tells about secrets, signing and apps in a folder.
 
 ## An app on their computer
 
@@ -164,6 +176,7 @@ scripts/try.sh bin/shipcase-sample-1_2_3-darwin-x64
 | Folder | What it does |
 |---|---|
 | `internal/cli` | the commands, packing and signing |
+| `internal/ci` | the workflow for GitHub Actions, and the tags that start it |
 | `internal/configure` | what the page of `shipcase configure` talks to |
 | `internal/web` | the page itself. `dist` is built from `ui`, and committed |
 | `internal/project` | what each framework needs. **Add a framework here** |

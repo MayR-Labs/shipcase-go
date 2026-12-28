@@ -71,7 +71,7 @@ func (a *Adapter) Adapt(ctx context.Context, s files.Set, t target.Target) (adde
 	if stuck != nil {
 		return nil, fmt.Errorf(`this app has compiled code that is not for %s, and npm has no version of it that is:
   %s
-Pack on that system instead, such as in GitHub Actions. If the app never uses it there, add the name to "ignoreNative" in shipcase.json`, t, strings.Join(stuck, "\n  "))
+Pack on that system instead. GitHub can do that for you: shipcase ci:setup --each-system. If the app never uses it there, add the name to "ignoreNative" in shipcase.json`, t, strings.Join(stuck, "\n  "))
 	}
 	if added != nil {
 		dropDeadLinks(s)
