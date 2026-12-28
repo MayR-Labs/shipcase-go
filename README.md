@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/assets/logo.svg" width="72" height="72" alt="Shipcase logo"></p>
+
 # Shipcase
 
 <sub>Made by [MLabs](https://opensource.mlabs.ng) · free and open source</sub>
@@ -11,6 +13,19 @@ shipcase build       # packs the app
 ```
 
 `shipcase configure` opens a page in your browser with every option: the app's name and icon, the systems to build for, the window, the settings it starts with, and more. It tells you what is wrong as you type, and shows which files a build makes.
+
+<p align="center"><img src="https://raw.githubusercontent.com/MayR-Labs/shipcase-go/main/docs/assets/screenshots/app.png" alt="The App page of shipcase configure: the name of the app, its icon, and the name and version of the program" width="860"></p>
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/shipcase-go/main/docs/assets/screenshots/systems.png"><img src="https://raw.githubusercontent.com/MayR-Labs/shipcase-go/main/docs/assets/screenshots/systems.png" alt="The Systems page: checkboxes for macOS, Windows and Linux, and a switch that puts Node.js inside" width="100%"></a><br><b>Every system from one computer</b><br><sub>With Node.js inside, if you want.</sub></td>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/shipcase-go/main/docs/assets/screenshots/window.png"><img src="https://raw.githubusercontent.com/MayR-Labs/shipcase-go/main/docs/assets/screenshots/window.png" alt="The Window page in dark mode: the browser, a window with the web view of the system, or Electron" width="100%"></a><br><b>A window of its own</b><br><sub>The web view of the system, or Electron.</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/shipcase-go/main/docs/assets/screenshots/what-people-get.png"><img src="https://raw.githubusercontent.com/MayR-Labs/shipcase-go/main/docs/assets/screenshots/what-people-get.png" alt="What people get on a Mac: a program that makes the app, the app in a zip, or a plain program" width="100%"></a><br><b>Choose what people get</b><br><sub>An app in Applications or the Start menu, or a plain program.</sub></td>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/shipcase-go/main/docs/assets/screenshots/build.png"><img src="https://raw.githubusercontent.com/MayR-Labs/shipcase-go/main/docs/assets/screenshots/build.png" alt="The Build page, with the four files that a build makes" width="100%"></a><br><b>See what a build makes</b><br><sub>Before you run it.</sub></td>
+</tr>
+</table>
 
 Your app stays as it is. API routes, server actions and server rendering keep working, because the real server is inside.
 
@@ -53,7 +68,9 @@ scoop install mayr-labs/shipcase
 
 `shipcase build` runs your project's own build script, then packs the result for each system you chose. You can build for all of them on one computer.
 
-It asks nothing, so it works the same in CI. Options change something for one build, and leave the file as it is:
+It asks nothing, so it works the same in CI. Next to the programs, it writes a [text file](docs/configuration.md#the-app) that tells what is in them: whether Node.js is inside, what kind of window it has, their sizes and their SHA-256.
+
+Options change something for one build, and leave the file as it is:
 
 ```bash
 shipcase build --target mac-arm64,windows --out ../release

@@ -60,7 +60,7 @@ func (p *packer) summary(targets []target.Target) string {
 		"  Systems       " + strings.Join(names, ", "),
 		"  Node inside   " + yes[p.IncludeNode],
 		"  Bytecode      " + yes[p.Bytecode],
-		"  Window        " + map[string]string{config.NoWindow: "none, people use their browser", config.WebView: "its own, with the system's web view", config.Electron: "its own, with Electron"}[p.Window],
+		"  Window        " + windowLabels[p.Window],
 	}
 	for _, s := range []struct{ os, title, label string }{
 		{"darwin", "On a Mac    ", macLabels[p.Mac.Output]}, {"windows", "On Windows  ", windowsLabels[p.Windows.Output]}, {"linux", "On Linux    ", linuxLabels[p.Linux.Output]},
@@ -70,6 +70,12 @@ func (p *packer) summary(targets []target.Target) string {
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+var windowLabels = map[string]string{
+	config.NoWindow: "none, people use their browser",
+	config.WebView:  "its own, with the system's web view",
+	config.Electron: "its own, with Electron",
 }
 
 var macLabels = map[string]string{

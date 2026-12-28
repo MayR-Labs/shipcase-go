@@ -40,6 +40,7 @@ type packer struct {
 
 	cache     string // folder for downloads
 	node      string // version of Node to include
+	electron  string // version of Electron, if the window is one
 	nodeMin   string
 	framework string
 	mac       *macapp.App // nil if Macs get a plain program
@@ -168,12 +169,13 @@ func (p *packer) run(ctx context.Context) error {
 			return err
 		}
 	}
+	var programs []made
 	var failed []error
 	for _, t := range targets {
 		err := wait(t)
-		var file string
+		m := made{Target: t}
 		if err == nil {
-			file, err = p.pack(ctx, t, launchers[t], built, nodes[t], windows[t])
+			m.file, m.added, err = p.pack(ctx, t, launchers[t], built, nodes[t], windows[t])
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -182,7 +184,15 @@ func (p *packer) run(ctx context.Context) error {
 			failed = append(failed, fmt.Errorf("%s: %w", t, err))
 			continue
 		}
-		fmt.Fprintln(p.out, file)
+		programs = append(programs, m)
+		fmt.Fprintln(p.out, m.file)
+	}
+	if len(programs) > 0 {
+		file, err := p.facts(app, built, programs, failed, began)
+		if err != nil {
+			return fmt.Errorf("the programs are made, but not the file that tells about them: %w", err)
+		}
+		p.say("What is in them: %s", file)
 	}
 	if failed != nil {
 		return fmt.Errorf("packed %d of %d\n%w", len(targets)-len(failed), len(targets), errors.Join(failed...))
@@ -276,6 +286,7 @@ func (p *packer) fetchElectron(ctx context.Context, targets []target.Target) (ma
 		return nil, err
 	}
 	p.say("Using Electron %s", version)
+	p.electron = version
 	for _, t := range targets {
 		get := sync.OnceValues(func() (files.Set, error) { return electron.Get(ctx, p.cache, version, t) })
 		go get()
@@ -339,11 +350,11 @@ func (p *packer) report(o *project.Output) {
 }
 
 // pack writes the program for one target
-func (p *packer) pack(ctx context.Context, t target.Target, launcher []byte, built *project.Output, node *noderuntime.Runtime, electronFor func() (files.Set, error)) (string, error) {
+func (p *packer) pack(ctx context.Context, t target.Target, launcher []byte, built *project.Output, node *noderuntime.Runtime, electronFor func() (files.Set, error)) (string, []string, error) {
 	set := maps.Clone(built.Files)
 	added, err := (&native.Adapter{Cache: p.cache, Ignore: p.IgnoreNative}).Adapt(ctx, set, t)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if added != nil {
 		p.say("Added for %s: %s", t, strings.Join(added, ", "))
@@ -351,12 +362,12 @@ func (p *packer) pack(ctx context.Context, t target.Target, launcher []byte, bui
 	if p.Bytecode {
 		tmp, err := os.MkdirTemp("", "shipcase-")
 		if err != nil {
-			return "", err
+			return "", nil, err
 		}
 		defer os.RemoveAll(tmp)
 		n, err := bytecode.Compile(ctx, set, built.Root, node.Node, tmp)
 		if err != nil {
-			return "", err
+			return "", nil, err
 		}
 		p.say("Compiled %d server files for %s", n, t)
 	}
@@ -370,7 +381,7 @@ func (p *packer) pack(ctx context.Context, t target.Target, launcher []byte, bui
 	set.Shorten()
 	window, err := p.addWindow(set, t, electronFor)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if t.OS == "windows" {
 		for name := range set {
@@ -378,24 +389,24 @@ func (p *packer) pack(ctx context.Context, t target.Target, launcher []byte, bui
 				p.say("Windows may not find this file, because its path is long: %s", name)
 			}
 			if strings.ContainsAny(name, `<>:"|?*\`) {
-				return "", fmt.Errorf("Windows can't have a file named %s", name)
+				return "", nil, fmt.Errorf("Windows can't have a file named %s", name)
 			}
 		}
 	}
 	payload, err := os.CreateTemp("", "shipcase-")
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	defer os.Remove(payload.Name())
 	defer payload.Close()
 	if err := set.Pack(payload); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if _, err := payload.Seek(0, io.SeekStart); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	m := &bundle.Manifest{
 		Name: p.Name, Title: p.Title, Version: p.Version, Target: t.String(), Framework: p.framework, Shipcase: version(),
@@ -408,17 +419,17 @@ func (p *packer) pack(ctx context.Context, t target.Target, launcher []byte, bui
 	var seal *bundle.Seal
 	zipped := p.forMac(t) && p.Mac.Output == config.AppZip
 	if m.Install, err = p.installer(t); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if zipped {
 		_, seal = p.mac.Files()
 	}
 	if err := bundle.Write(part, launcher, m, payload, seal); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if t.OS == "darwin" {
 		if part, err = p.finishMac(ctx, part, zipped); err != nil {
-			return "", err
+			return "", nil, err
 		}
 		defer os.Remove(part)
 	}
@@ -427,8 +438,8 @@ func (p *packer) pack(ctx context.Context, t target.Target, launcher []byte, bui
 	}
 	info, err := os.Stat(part)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	p.say("Packed for %s, %d MB", t, info.Size()/1_000_000)
-	return file, os.Rename(part, file)
+	return file, added, os.Rename(part, file)
 }

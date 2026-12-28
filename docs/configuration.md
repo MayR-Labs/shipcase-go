@@ -31,6 +31,8 @@ Its schema goes in `shipcase/schema.json`, so that editors can complete and expl
 | `dist` | `dist` | The folder that a Vite app is built in |
 | `out` | a new one in `shipcase/builds` | Where the programs go |
 
+Next to the programs, each build writes a text file with facts about them, such as `my-shop-1_4_0-build.txt`: whether Node.js is inside and which version, what kind of window it has, the names of its settings, and for each program what people get, its size and its SHA-256. It has no values of settings, because those can be private. A later build of the same version into the same folder replaces it.
+
 ## Systems and Node.js
 
 | Setting | Normally | What it does |

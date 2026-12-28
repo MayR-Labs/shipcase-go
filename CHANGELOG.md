@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Each build also writes a text file next to the programs, such as `my-shop-1_4_0-build.txt`, that tells what is in them: whether Node.js is inside and which version, what kind of window it has, the names of its settings, and for each program what people get, its size and its SHA-256.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added
