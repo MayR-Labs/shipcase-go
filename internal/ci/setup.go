@@ -17,6 +17,12 @@ import (
 
 func there(path string) bool { _, err := os.Stat(path); return err == nil }
 
+// Same tells whether a workflow file has this text. Git on Windows changes the
+// ends of lines, which makes no difference to GitHub.
+func Same(file []byte, text string) bool {
+	return strings.ReplaceAll(string(file), "\r\n", "\n") == text
+}
+
 var isRelease = regexp.MustCompile(`^v\d+\.\d+\.\d+$`)
 
 // NewSetup finds out what the workflow has to know. It also tells whether the

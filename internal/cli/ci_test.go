@@ -128,6 +128,10 @@ func TestCISetup(t *testing.T) {
 	if _, err := s.setup(false); err != nil { // the same again asks nothing
 		t.Error(err)
 	}
+	os.WriteFile(file, []byte(strings.ReplaceAll(string(b), "\n", "\r\n")), 0o644) // as git on Windows has it
+	if _, err := s.setup(false); err != nil {
+		t.Error(err)
+	}
 	os.WriteFile(file, []byte("mine"), 0o644)
 	read := func() string { b, _ := os.ReadFile(file); return string(b) }
 	s.answers = []bool{false}

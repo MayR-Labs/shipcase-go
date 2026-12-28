@@ -88,7 +88,7 @@ func (s *Server) ci(_ http.ResponseWriter, req *http.Request) (any, error) {
 	if err != nil {
 		out.Blocked = err.Error()
 	} else {
-		if text == string(old) {
+		if ci.Same(old, text) {
 			out.Workflow = "same"
 		}
 		out.Sign, out.Notary, out.NoLock = setup.Sign, setup.NotaryProfile != "", !lock

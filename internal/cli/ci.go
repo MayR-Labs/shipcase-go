@@ -138,7 +138,7 @@ func (s *ciSetup) run(ctx context.Context) error {
 	file := filepath.Join(repo.Dir, filepath.FromSlash(repo.File()))
 	old, err := os.ReadFile(file)
 	switch {
-	case err == nil && string(old) == text:
+	case err == nil && ci.Same(old, text):
 		s.say("%s is up to date.", repo.File())
 	case err == nil && !s.force && s.ask == nil:
 		return fmt.Errorf("%s is there already, and differs. To replace it, use --force", repo.File())

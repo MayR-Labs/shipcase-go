@@ -1,0 +1,2 @@
+# It is built into shipcase, and has to be the same on every computer
+internal/ci/workflow.yml text eol=lf
