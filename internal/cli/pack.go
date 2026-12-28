@@ -36,20 +36,13 @@ type packer struct {
 	*config.Config
 	dir       string
 	skipBuild bool
-	init      bool           // only choosing, for the project's file
-	found     bool           // the project has a file with choices
-	base      *config.Config // what is in that file, without the flags
 	out, log  io.Writer
 
-	ask                func(*questions) error // nil if nobody can answer
-	pick               func(title string, choices ...string) (int, error)
-	noNode, noBytecode bool   // the framework has no use for them
-	again              string // the command that gives the same answers
-	cache              string // folder for downloads
-	node               string // version of Node to include
-	nodeMin            string
-	framework          string
-	mac                *macapp.App // nil if Macs get a plain program
+	cache     string // folder for downloads
+	node      string // version of Node to include
+	nodeMin   string
+	framework string
+	mac       *macapp.App // nil if Macs get a plain program
 }
 
 func (p *packer) say(format string, a ...any) { fmt.Fprintf(p.log, format+"\n", a...) }
@@ -65,10 +58,12 @@ func (p *packer) run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	targets, err := p.decide(app)
+	p.say("Found %s, made with %s.", app.Name, app.Uses)
+	targets, err := p.choose(app)
 	if err != nil {
 		return err
 	}
+	p.say("%s\n", p.summary(targets))
 	env, err := p.settings()
 	if err != nil {
 		return err
@@ -85,8 +80,6 @@ func (p *packer) run(ctx context.Context) error {
 	}
 	if p.Name == "" {
 		p.Name = app.Name
-	} else if p.Name != project.SafeName(p.Name) {
-		return fmt.Errorf("the name %q can only have small letters, numbers, dots and dashes", p.Name)
 	}
 	if p.Version == "" {
 		p.Version = app.Version
@@ -96,7 +89,7 @@ func (p *packer) run(ctx context.Context) error {
 	}
 	// Packed programs must not end up in the next one, so Collect is told
 	// about the whole folder
-	outs := filepath.Join(p.dir, "shipcase", "builds")
+	outs := filepath.Join(p.dir, buildsDir)
 	if p.Out == "" {
 		p.Out = filepath.Join(outs, began.Format("2006-01-02_150405"))
 	} else {
@@ -130,7 +123,7 @@ func (p *packer) run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if p.Window != config.NoWindow && !p.IncludeNode {
+	if p.Window != config.NoWindow && !p.IncludeNode && app.Framework.Server {
 		p.say("Node is not inside, so people have to install it before the app opens. --include-node puts it in.")
 	}
 	nodes := map[target.Target]*noderuntime.Runtime{}
@@ -171,7 +164,7 @@ func (p *packer) run(ctx context.Context) error {
 	}
 	defer os.Remove(p.Out) // which only works if nothing was packed
 	if outs != p.Out {     // our own folder, so git can be told to leave it out
-		if err := os.WriteFile(filepath.Join(outs, ".gitignore"), []byte("*\n"), 0o644); err != nil {
+		if err := ignoreBuilds(outs); err != nil {
 			return err
 		}
 	}
@@ -267,13 +260,6 @@ func (p *packer) settings() (map[string]string, error) {
 		p.Port = n
 	}
 	return env, nil
-}
-
-// fileName names a packed program. It has no dots except in .exe, because
-// macOS takes what follows the last one for a file type, and then can't open
-// shop-1.2.3-darwin-x64.
-func fileName(name, version string, t target.Target) string {
-	return strings.ReplaceAll(name+"-"+version, ".", "_") + "-" + t.String() + t.Ext()
 }
 
 // fetchElectron starts getting Electron for every target while the app builds
@@ -416,7 +402,7 @@ func (p *packer) pack(ctx context.Context, t target.Target, launcher []byte, bui
 		Server: built.Server, Dir: strings.TrimPrefix(strings.TrimPrefix(built.Root, bundle.AppDir), "/"), Static: built.Static, Bytecode: p.Bytecode, Node: p.node, NodeMin: p.nodeMin, Host: p.Host, Port: p.Port, Open: p.Open, Window: window,
 		Env: p.Env, Persist: p.Persist,
 	}
-	file := filepath.Join(p.Out, fileName(p.Name, p.Version, t))
+	file := filepath.Join(p.Out, t.FileName(p.Name, p.Version))
 	part := file + ".part"
 	defer os.Remove(part)
 	var seal *bundle.Seal

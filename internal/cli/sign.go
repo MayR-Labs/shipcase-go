@@ -19,9 +19,6 @@ import (
 // checkSigning finds out what is missing before a long build
 func (p *packer) checkSigning(ctx context.Context, targets []target.Target) error {
 	if p.Mac.SignIdentity == "" {
-		if p.Mac.NotaryProfile != "" {
-			return errors.New("mac.notaryProfile needs mac.signIdentity too, because Apple only checks signed apps")
-		}
 		return nil
 	}
 	if !slices.ContainsFunc(targets, func(t target.Target) bool { return t.OS == "darwin" }) {

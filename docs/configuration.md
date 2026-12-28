@@ -1,6 +1,6 @@
 # Configuration
 
-`shipcase.json` keeps your choices with the project. Everything in it is optional, and flags win over it. `shipcase build` offers to make it, and so does `shipcase init`, without building.
+`shipcase.json` keeps your choices with the project. Everything in it is optional, and flags win over it. `shipcase init` makes it, `shipcase configure` changes it on a page in your browser, and `shipcase build` needs it.
 
 Its schema goes in `shipcase/schema.json`, so that editors can complete and explain the settings. Commit both. After an update, `shipcase schema > shipcase/schema.json` renews it.
 

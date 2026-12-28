@@ -107,6 +107,13 @@ func (t Target) Ext() string {
 	return ""
 }
 
+// FileName names a packed program. It has no dots except in .exe, because
+// macOS takes what follows the last one for a file type, and then can't open
+// shop-1.2.3-darwin-x64.
+func (t Target) FileName(name, version string) string {
+	return strings.ReplaceAll(name+"-"+version, ".", "_") + "-" + t.String() + t.Ext()
+}
+
 // OfBinary tells which targets a compiled file is for, from its first bytes.
 // It returns nothing for files that are not programs or libraries.
 func OfBinary(head []byte) []Target {

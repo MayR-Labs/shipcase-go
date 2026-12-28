@@ -1,0 +1,18 @@
+{
+  "name": "shipcase-ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "The page of shipcase configure. Built into ../dist and embedded in the Go binary; run `go generate ./internal/web` after changing it.",
+  "scripts": {
+    "dev": "vite",
+    "build": "node contrast.mjs && vite build"
+  },
+  "dependencies": {
+    "htm": "^3.1.1",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.5"
+  }
+}

@@ -2,7 +2,7 @@
 
 Where the work stands, for whoever goes on with it. Updated with every phase.
 
-**Now:** `v0.1.0` is released, and the repository is public. Shipcase packs Next.js, Nuxt and browser-only (Vite) apps for five systems. `shipcase build` asks what to make and can keep the answers in `shipcase.json`. The packed program can make itself an app on macOS, Windows and Linux, and open it.
+**Now:** `v0.2.0` is the newest release, and the repository is public. Shipcase packs Next.js, Nuxt and browser-only (Vite) apps for five systems. `shipcase init` sets a project up, `shipcase configure` changes its options on a page in the browser, and `shipcase build` packs what `shipcase.json` says. The packed program can make itself an app on macOS, Windows and Linux, and open it.
 
 | Phase | Status |
 |---|---|
@@ -14,7 +14,9 @@ Where the work stands, for whoever goes on with it. Updated with every phase.
 | 6. README, CI and releases | done |
 | 7. Try on every system | done |
 | 8. Release `v0.1.0` | done |
-| 9. Archive mlpack | next |
+| 9. `init`, `configure` in the browser, and a `build` without questions | done |
+| 10. Release `v0.2.0` | done |
+| 11. Archive mlpack | next |
 
 How to build and test it, and what is where, is in the [README](README.md#work-on-it).
 
@@ -22,6 +24,8 @@ How to build and test it, and what is where, is in the [README](README.md#work-o
 
 - Shipcase never imports mlpack. The code was copied once and lives here now.
 - The launchers in `internal/stubs/bin` are built, not committed. Run `go generate ./internal/stubs` after a change to `cmd/launcher`, `cmd/window` or what they use, or packed apps keep the old one. This is also why `go install` can't work.
+- The page of `shipcase configure` is in `internal/web/ui`, and its build in `internal/web/dist` is committed. Run `go generate ./internal/web` after a change. CI fails if they differ.
+- A new option goes in `internal/config` with its check in `check.go`, in `schema.json`, and on the page in `internal/web/ui/src/pages.js`.
 - A new framework is one file in `internal/project`, and a line in `Frameworks`. Take it out of `notYet` if it is there.
 - Browser-only apps get their file types from `internal/launch/static.go`, not from the system. Some Windows computers call scripts plain text, and then the page stays empty.
 - On Windows, a program that is still running keeps its file and folder in use. A launcher that has nothing more to do must end, never wait for Enter where nobody sees it.

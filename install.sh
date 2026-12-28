@@ -179,8 +179,9 @@ verify_installation() {
         echo "Version: ${VERSION_OUTPUT}"
         echo ""
         echo "Usage:"
-        echo "  shipcase build   # In the folder of your web app"
-        echo "  shipcase init    # Only make its shipcase.json"
+        echo "  shipcase init        # Set up your web app, in its folder"
+        echo "  shipcase configure   # Change its options in your browser"
+        echo "  shipcase build       # Pack it"
         echo ""
         echo -e "For more information, visit: ${BLUE}https://github.com/${REPO}${NC}"
     else

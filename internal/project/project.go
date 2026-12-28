@@ -183,6 +183,9 @@ func (p *Project) buildCommand() []string {
 	}
 }
 
+// BuildsWith is the command that builds the project if no other is chosen
+func (p *Project) BuildsWith() string { return strings.Join(p.buildCommand(), " ") }
+
 // Build runs the project's build, or the command given
 func (p *Project) Build(ctx context.Context, command string, out io.Writer) error {
 	args := p.buildCommand()

@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 )
 
@@ -76,9 +75,10 @@ func New() *Config {
 	return &Config{Set: map[string]bool{}, Host: "127.0.0.1", Port: 3000, Window: NoWindow, Electron: newElectron(), Mac: newMac(), Windows: newSystem(), Linux: newSystem()}
 }
 
-// Write puts the options in the project's file. Those that few projects need
-// are left out if they are empty, and the rest are there to be filled in.
-func Write(dir string, c *Config, replace bool) error {
+// Text is what the project's file says for these options. Those that few
+// projects need are left out if they are empty, and the rest are there to be
+// filled in.
+func Text(c *Config) ([]byte, error) {
 	full := *c
 	if full.Window != Electron && full.Electron == newElectron() {
 		full.Electron = ElectronOptions{}
@@ -91,15 +91,32 @@ func Write(dir string, c *Config, replace bool) error {
 			*s = SystemOptions{}
 		}
 	}
-	if full.Env == nil {
-		full.Env = map[string]string{}
+	full.Schema = "./" + SchemaFile
+	full.Fill()
+	var b bytes.Buffer
+	e := json.NewEncoder(&b)
+	e.SetEscapeHTML(false) // or an address in env gets \u0026 for its &
+	e.SetIndent("", "  ")
+	err := e.Encode(full)
+	return b.Bytes(), err
+}
+
+// Fill gives the lists that are not there an empty one, so that they are [] and
+// not null
+func (c *Config) Fill() {
+	if c.Env == nil {
+		c.Env = map[string]string{}
 	}
-	for _, list := range []*[]string{&full.Targets, &full.Persist, &full.Include, &full.Exclude} {
+	for _, list := range []*[]string{&c.Targets, &c.Persist, &c.Include, &c.Exclude} {
 		if *list == nil {
 			*list = []string{}
 		}
 	}
-	b, err := json.MarshalIndent(full, "", "  ")
+}
+
+// Save writes the project's file, and the schema that it points at
+func Save(dir string, c *Config, replace bool) error {
+	b, err := Text(c)
 	if err != nil {
 		return err
 	}
@@ -111,8 +128,18 @@ func Write(dir string, c *Config, replace bool) error {
 	if err != nil {
 		return err
 	}
-	_, err = f.Write(append(b, '\n'))
-	return errors.Join(err, f.Close())
+	_, err = f.Write(b)
+	if err := errors.Join(err, f.Close()); err != nil {
+		return err
+	}
+	schema := filepath.Join(dir, filepath.FromSlash(SchemaFile))
+	if old, err := os.ReadFile(schema); err == nil && bytes.Equal(old, Schema) {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(schema), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(schema, Schema, 0o644)
 }
 
 // Read returns the project's options, or the usual ones if it has no file
@@ -145,41 +172,20 @@ func Read(dir string) (*Config, error) {
 			}
 		}
 	}
-	for _, list := range [][]string{c.Persist, c.Include, c.Exclude} {
-		for i, p := range list {
-			clean := filepath.ToSlash(filepath.Clean(filepath.FromSlash(p)))
-			if p == "" || clean == "." || !filepath.IsLocal(filepath.FromSlash(clean)) {
-				return nil, fmt.Errorf("%s: %q should be a path inside the project", File, p)
-			}
-			list[i] = clean
-		}
-	}
-	if c.Port < 1 || c.Port > 65535 {
-		return nil, fmt.Errorf("%s: %d is not a port", File, c.Port)
-	}
+	c.Clean()
 	if err := c.Check(); err != nil {
 		return nil, fmt.Errorf("%s: %w", File, err)
 	}
 	return c, nil
 }
 
-func checkDist(dir string) error {
-	if dir != "" && !filepath.IsLocal(filepath.FromSlash(dir)) {
-		return fmt.Errorf("dist should be a folder inside the project, and not %q", dir)
+// Clean writes the paths in one way, such as data for ./data/
+func (c *Config) Clean() {
+	for _, list := range [][]string{c.Persist, c.Include, c.Exclude} {
+		for i, p := range list {
+			if p != "" {
+				list[i] = filepath.ToSlash(filepath.Clean(filepath.FromSlash(p)))
+			}
+		}
 	}
-	return nil
-}
-
-// Check looks at the choices that a flag can change too
-func (c *Config) Check() error {
-	if !slices.Contains(Windows, c.Window) {
-		return fmt.Errorf("window can't be %q. Use one of: %s", c.Window, strings.Join(Windows, ", "))
-	}
-	if err := errors.Join(checkTitle(c.Title), checkIcon(c.Icon), checkDist(c.Dist)); err != nil {
-		return err
-	}
-	if err := c.Electron.check(); err != nil {
-		return err
-	}
-	return errors.Join(c.Mac.check(), c.Windows.check("windows"), c.Linux.check("linux"))
 }

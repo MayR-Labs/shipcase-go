@@ -6,18 +6,11 @@
 
 ```bash
 cd my-shop
-shipcase build
+shipcase init        # sets the project up, and opens the page below
+shipcase build       # packs the app
 ```
 
-```
-Found my-shop, made with Next.js 16.4.6.
-Which platforms do you want to build for?
-Which Macs?
-Put Node.js inside?
-How do people open the app?
-What should Macs get?
-Save these choices to shipcase.json?
-```
+`shipcase configure` opens a page in your browser with every option: the app's name and icon, the systems to build for, the window, the settings it starts with, and more. It tells you what is wrong as you type, and shows which files a build makes.
 
 Your app stays as it is. API routes, server actions and server rendering keep working, because the real server is inside.
 
@@ -46,15 +39,24 @@ scoop install mayr-labs/shipcase
 
 `go install` doesn't work, because the programs that go in front of packed apps are built first. See [Work on it](#work-on-it).
 
-## Build
+## Use it
+
+| Command | What it does |
+|---|---|
+| `shipcase init` | Makes `shipcase.json` and the folder `shipcase`, then opens `configure`. Once for each project |
+| `shipcase configure` | Changes the options on a page in your browser. The page is only on your computer, and stops when you are done |
+| `shipcase build` | Builds with what `shipcase.json` says |
+
+`init` changes nothing if the project is set up already. `init --yes` only makes the files. On a computer without a browser, `configure --no-browser` shows the address, or edit `shipcase.json` [by hand](docs/configuration.md).
+
+### Build
 
 `shipcase build` runs your project's own build script, then packs the result for each system you chose. You can build for all of them on one computer.
 
-If the project has a `shipcase.json`, Shipcase shows what it says and asks whether to build with it. Without questions, such as in CI:
+It asks nothing, so it works the same in CI. Options change something for one build, and leave the file as it is:
 
 ```bash
-shipcase build --yes
-shipcase build --target mac-arm64,windows --include-node --window webview --yes
+shipcase build --target mac-arm64,windows --out ../release
 ```
 
 | Option | What it does |
@@ -133,17 +135,20 @@ You need Go 1.26, and Node.js with pnpm for the samples.
 
 ```bash
 go generate ./internal/stubs     # the programs in front of packed apps. Again after a change to them
+go generate ./internal/web       # the page of shipcase configure. Only after a change to internal/web/ui
 go test ./...
 go build -o bin/shipcase ./cmd/shipcase
 
 (cd testdata/sample && pnpm install)
-bin/shipcase build testdata/sample --yes --out ../../bin
+bin/shipcase build testdata/sample --out ../../bin
 scripts/try.sh bin/shipcase-sample-1_2_3-darwin-x64
 ```
 
 | Folder | What it does |
 |---|---|
-| `internal/cli` | the commands, the questions, packing and signing |
+| `internal/cli` | the commands, packing and signing |
+| `internal/configure` | what the page of `shipcase configure` talks to |
+| `internal/web` | the page itself. `dist` is built from `ui`, and committed |
 | `internal/project` | what each framework needs. **Add a framework here** |
 | `internal/config` | `shipcase.json` and its schema |
 | `internal/bundle`, `internal/files` | the packed program and the archive in it |

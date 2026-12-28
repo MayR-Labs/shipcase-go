@@ -37,12 +37,12 @@ func root() *cobra.Command {
 		Long: `Shipcase builds your web app and packs it into one program for each system, or
 into an app with a window of its own.
 
-Run shipcase build in the project's folder. It asks what you want, and can keep
-your answers in ` + config.File + `.`,
-		Example:      "  shipcase build\n  shipcase build --target windows,mac-arm64 --window webview\n  shipcase init",
+Run shipcase init in the project's folder once. It makes ` + config.File + ` and opens
+a page in your browser to choose what you want. Then run shipcase build.`,
+		Example:      "  shipcase init\n  shipcase configure\n  shipcase build",
 		SilenceUsage: true, SilenceErrors: true, Version: version(),
 	}
-	c.AddCommand(buildCommand(), initCommand())
+	c.AddCommand(initCommand(), configureCommand(), buildCommand())
 	c.AddCommand(&cobra.Command{
 		Use: "schema", Short: "Show the JSON Schema of " + config.File, Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -59,30 +59,31 @@ your answers in ` + config.File + `.`,
 
 func buildCommand() *cobra.Command {
 	var f config.Config
-	var skipBuild, all, yes bool
+	var skipBuild, all bool
 	c := &cobra.Command{
 		Use:   "build [folder]",
 		Short: "Build the app and pack it",
 		Long: `Builds the web app in a folder and packs it into one program for each system.
 
-In a terminal it asks for what you leave out. If the project has a
-` + config.File + `, it offers to build with that. Flags win over the file.`,
+It does what ` + config.File + ` says, and asks nothing. Flags win over the file, for
+this time only. To change the file, run shipcase configure.`,
 		Example: `  shipcase build
-  shipcase build --yes
-  shipcase build --all-targets --include-node
-  shipcase build --target windows,mac-arm64 --include-node --window webview
-  shipcase build ../shop --target linux --bytecode`,
+  shipcase build ../shop
+  shipcase build --target windows,mac-arm64
+  shipcase build --all-targets --out ../release`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir, err := folder(args)
 			if err != nil {
 				return err
 			}
+			if !exists(filepath.Join(dir, config.File)) {
+				return notSetUp(args)
+			}
 			o, err := config.Read(dir)
 			if err != nil {
 				return err
 			}
-			base, found := *o, exists(filepath.Join(dir, config.File))
 			for _, x := range []struct {
 				flag, option string
 				set          func()
@@ -114,10 +115,7 @@ In a terminal it asks for what you leave out. If the project has a
 			if err := o.Check(); err != nil {
 				return err
 			}
-			p := &packer{dir: dir, Config: o, base: &base, found: found, skipBuild: skipBuild, out: cmd.OutOrStdout(), log: cmd.ErrOrStderr()}
-			if !yes && canAsk() {
-				p.ask, p.pick = askTerminal, pickTerminal
-			}
+			p := &packer{dir: dir, Config: o, skipBuild: skipBuild, out: cmd.OutOrStdout(), log: cmd.ErrOrStderr()}
 			return p.run(cmd.Context())
 		},
 	}
@@ -142,7 +140,8 @@ In a terminal it asks for what you leave out. If the project has a
 	fs.StringVar(&f.EnvFile, "env-file", "", "pack the settings in this .env file as the app's defaults. They are plain text, so no secrets")
 	fs.StringVar(&f.BuildCommand, "build-command", "", "how to build the app (default the build script, with the project's package manager)")
 	fs.BoolVar(&skipBuild, "skip-build", false, "pack the last build that shipcase made")
-	fs.BoolVarP(&yes, "yes", "y", false, "ask nothing, and use the usual choices for what is left out")
+	fs.BoolP("yes", "y", false, "")
+	fs.MarkDeprecated("yes", "shipcase build no longer asks anything")
 	c.MarkFlagsMutuallyExclusive("target", "all-targets")
 	return c
 }

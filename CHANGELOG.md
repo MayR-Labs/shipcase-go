@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
+### Added
+
+- `shipcase configure` opens a page in your browser with every option of the project: its name and icon, the systems, the window with all that Electron can do, what people get, signing, settings and env files, and files. It checks them as you type, and shows what a build makes.
+- An icon can be uploaded there in any format that the browser can show, such as JPEG or SVG. Shipcase makes it a square PNG file in the folder `shipcase`.
+
+### Changed
+
+- **`shipcase build` needs a `shipcase.json`, and no longer asks anything.** Run `shipcase init` once in projects without one. `--yes` still works, but does nothing.
+- `shipcase init` sets the project up and opens `shipcase configure`. If the project is set up already, it says so and changes nothing.
+- All that is wrong in `shipcase.json` is shown at once.
+
+### Fixed
+
+- Apps that run in the browser only no longer get the message that people have to install Node.js.
+
 ## [0.1.0] - 2026-12-25
 
 ### Added

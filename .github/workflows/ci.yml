@@ -24,3 +24,21 @@ jobs:
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./... && GOOS=windows go vet ./... && GOOS=darwin go vet ./...
       - run: go test -race ./...
+
+  # The page of shipcase configure is built from internal/web/ui and committed,
+  # so that building shipcase doesn't need Node
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund && npm run build
+        working-directory: internal/web/ui
+      - run: |
+          if [ -n "$(git status --porcelain -- internal/web/dist)" ]; then
+            echo "internal/web/dist is old: run 'go generate ./internal/web' and commit it"
+            exit 1
+          fi

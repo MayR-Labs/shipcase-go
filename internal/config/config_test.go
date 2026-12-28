@@ -139,7 +139,7 @@ func TestElectron(t *testing.T) {
 	for window, has := range map[string]bool{Electron: true, WebView: false} {
 		c := New()
 		c.Window = window
-		if err := Write(dir, c, true); err != nil {
+		if err := Save(dir, c, true); err != nil {
 			t.Fatal(err)
 		}
 		b, _ := os.ReadFile(filepath.Join(dir, File))
@@ -149,5 +149,52 @@ func TestElectron(t *testing.T) {
 		if c, err := Read(dir); err != nil || c.Electron != newElectron() {
 			t.Errorf("%s: %+v, %v", window, c, err)
 		}
+	}
+}
+
+func TestSave(t *testing.T) {
+	dir := t.TempDir()
+	c := New()
+	c.Name, c.Title = "shop", "Ada & Co"
+	c.Env = map[string]string{"A": "b&c"}
+	if err := Save(dir, c, false); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, File))
+	if err != nil || !strings.Contains(string(b), `"Ada & Co"`) {
+		t.Errorf("a person can't read this: %s, %v", b, err)
+	}
+	c, err = Read(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(c.Schema))); err != nil || string(b) != string(Schema) {
+		t.Errorf("$schema points at %q: %v", c.Schema, err)
+	}
+	c.Name = "other"
+	if err := Save(dir, c, false); err == nil {
+		t.Error("it replaced a file that was there")
+	}
+	if err := Save(dir, c, true); err != nil {
+		t.Error(err)
+	}
+	if c, err := Read(dir); err != nil || c.Name != "other" || c.Env["A"] != "b&c" {
+		t.Errorf("%+v, %v", c, err)
+	}
+}
+
+func TestProblems(t *testing.T) {
+	if found := New().Problems(); len(found) != 0 {
+		t.Errorf("the usual options have problems: %v", found)
+	}
+	c := New()
+	c.Name, c.Port, c.Mac.ID, c.Electron.BackgroundColor, c.Mac.NotaryProfile = "My Shop", 0, "shop", "red", "mine"
+	var got []string
+	for _, p := range c.Problems() {
+		got = append(got, p.Option)
+	}
+	want := []string{"name", "port", "electron.backgroundColor", "mac.id", "mac.notaryProfile"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

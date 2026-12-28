@@ -185,9 +185,14 @@ func CheckIcon(file string) error {
 		return fmt.Errorf("icon: %w", err)
 	}
 	defer f.Close()
-	size, err := png.DecodeConfig(f)
+	return CheckPicture(f, file)
+}
+
+// CheckPicture does that for a picture that is not a file yet
+func CheckPicture(r io.Reader, name string) error {
+	size, err := png.DecodeConfig(r)
 	if err != nil {
-		return fmt.Errorf("icon: %s is not a PNG picture", file)
+		return fmt.Errorf("icon: %s is not a PNG picture", name)
 	}
 	if size.Width != size.Height || size.Width < 256 {
 		return fmt.Errorf("the icon is %d by %d pixels. It should be square, and at least 256 by 256", size.Width, size.Height)

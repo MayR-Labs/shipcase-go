@@ -43,3 +43,16 @@ func TestOfBinary(t *testing.T) {
 		t.Errorf("zeros were read as %v", got)
 	}
 }
+
+func TestFileName(t *testing.T) {
+	mac, windows := Target{OS: "darwin", Arch: "amd64"}, Target{OS: "windows", Arch: "amd64"}
+	for got, want := range map[string]string{
+		mac.FileName("shop", "0.1.0"):               "shop-0_1_0-darwin-x64",
+		windows.FileName("shop", "0.1.0"):           "shop-0_1_0-windows-x64.exe",
+		mac.FileName("mayr.shop", "1.0.0-beta.2+5"): "mayr_shop-1_0_0-beta_2+5-darwin-x64",
+	} {
+		if got != want {
+			t.Errorf("got %s, want %s", got, want)
+		}
+	}
+}
